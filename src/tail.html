@@ -1,0 +1,9 @@
+</script>
+<script>
+window.addEventListener('error', function (e) {
+  var l = document.getElementById('load');
+  if (l && !l.hidden) document.getElementById('loadSub').textContent = 'Ошибка: ' + (e.message || 'не загрузилось') + '. Нужен интернет для первой загрузки.';
+});
+</script>
+</body>
+</html>

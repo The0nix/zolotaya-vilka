@@ -1,0 +1,3132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Золотая Вилка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/* VOICE occasion: a loud, silly co-op game
+   IDEA a public restroom arcade cabinet: porcelain, tiles, gold
+   PICTURE the live 3D restroom itself, always full-screen
+   COLOUR sewer navy panels, porcelain white ink, tile teal, hot pink, fork gold
+   TYPE Unbounded 900 display + Rubik text
+   LAYOUT HUD hugs the four corners, menus float as one centered cabinet */
+:root{color-scheme:dark;--navy:#0c1230;--panel:rgba(12,18,48,.9);--panel2:rgba(26,36,86,.92);--line:rgba(140,170,255,.22);--ink:#f4f8ff;--muted:#a3afe0;--teal:#19c3a6;--pink:#ff2e88;--gold:#ffc928;--gold2:#ff9d00;--slime:#7cff4f;--red:#ff4d5e;--disp:'Unbounded',system-ui,sans-serif;--text:'Rubik',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0c1230;color:var(--ink);font:15px/1.45 var(--text);-webkit-user-select:none;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit}
+[hidden]{display:none!important}
+.ic{width:1em;height:1em;vertical-align:-.15em;flex:none}
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:20;overflow:auto}
+.btn{appearance:none;border:0;border-radius:14px;padding:12px 18px;background:#2a3a86;color:var(--ink);font:700 15px var(--text);box-shadow:0 4px 0 #141c48;transition:transform .08s,filter .15s;white-space:nowrap}
+.btn:hover{filter:brightness(1.15)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #141c48}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none;transform:none}
+.btn.pink{background:var(--pink);box-shadow:0 4px 0 #a3104f}
+.btn.teal{background:var(--teal);color:#05201b;box-shadow:0 4px 0 #0b7564}
+.btn.gold{background:linear-gradient(#ffe066,#ffb300);color:#3b2400;box-shadow:0 4px 0 #a86a00}
+.btn.big{font:800 17px var(--disp);padding:15px 22px;letter-spacing:-.01em}
+.btn.small{padding:8px 12px;font-size:13px;border-radius:10px;box-shadow:0 3px 0 #141c48}
+.field{width:100%;background:#0a0f28;border:2px solid var(--line);color:var(--ink);border-radius:12px;padding:11px 13px;font-size:16px;outline:none}
+.field:focus{border-color:var(--teal)}
+
+/* ---------- main menu ---------- */
+#menu{background:radial-gradient(ellipse at 50% 120%,rgba(255,46,136,.25),transparent 60%),linear-gradient(rgba(8,12,34,.35),rgba(8,12,34,.75))}
+.cab{width:min(980px,100%);display:grid;grid-template-columns:1.1fr .9fr;gap:22px;align-items:stretch}
+.logo{background:var(--panel);border:2px solid var(--line);border-radius:26px;padding:clamp(20px,3vw,34px);display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden}
+.logo::after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,201,40,.35),transparent 70%)}
+.logo h1{margin:0;font:900 clamp(40px,6.4vw,76px)/.92 var(--disp);letter-spacing:-.04em;color:var(--gold);text-shadow:0 5px 0 #a86a00,0 10px 30px rgba(255,180,0,.35)}
+.logo h1{padding-right:54px}
+.logo h1 span{display:block;color:var(--ink);text-shadow:0 5px 0 #2a3a86}
+.logo .tag{margin:0;font-size:17px;color:var(--ink);max-width:34em}
+.logo .tag b{color:var(--gold)}
+.logo .forkart{position:absolute;right:26px;top:24px;width:46px;height:122px;color:var(--gold);filter:drop-shadow(0 4px 0 #a86a00);transform:rotate(14deg)}
+.save-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:auto}
+.save-stats div{background:#0a0f28;border-radius:14px;padding:10px 12px}
+.save-stats b{display:block;font:800 20px var(--disp);letter-spacing:-.02em;white-space:nowrap}
+.save-stats span{color:var(--muted);font-size:13px}
+.goalmini{background:#0a0f28;border-radius:14px;padding:12px}
+.goalmini .row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+.goalmini .row b{color:var(--gold);white-space:nowrap}
+.gbar{height:12px;border-radius:8px;background:#1b2350;overflow:hidden;margin-top:8px}
+.gbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb300,#ffe066);border-radius:8px}
+.side{background:var(--panel);border:2px solid var(--line);border-radius:26px;padding:clamp(18px,2.6vw,28px);display:flex;flex-direction:column;gap:12px}
+.side label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.swatches button.on{border-color:#fff;transform:scale(1.08)}
+.join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.join .field{text-transform:uppercase;font:800 20px var(--disp);letter-spacing:.2em;text-align:center}
+.net{min-height:22px;font-size:14px;color:var(--muted)}
+.net.err{color:var(--red)}
+.net.ok{color:var(--slime)}
+.keys{font-size:13px;color:var(--muted);line-height:1.7}
+.keys kbd{font:700 12px var(--text);background:#1b2350;border-radius:6px;padding:2px 6px;color:var(--ink);border-bottom:2px solid #0a0f28}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.or::before,.or::after{content:"";flex:1;height:2px;background:var(--line)}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+.hp{position:absolute;background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 14px}
+#hTL{left:16px;top:16px;display:flex;flex-direction:column;gap:4px}
+#hTL .coins{display:flex;align-items:center;gap:8px;font:900 28px var(--disp);letter-spacing:-.03em;white-space:nowrap}
+#hTL .coins .ic{width:30px;height:30px}
+#hTL .sub{font-size:13px;color:var(--muted);white-space:nowrap}
+#hTop{left:50%;top:14px;transform:translateX(-50%);width:min(520px,calc(100vw - 420px));min-width:260px;text-align:center;padding:9px 14px 11px}
+#hTop .gl{display:flex;justify-content:space-between;gap:10px;font:800 12px var(--disp);letter-spacing:.02em;color:var(--gold)}
+#hTop .gl b{color:var(--ink);white-space:nowrap}
+#hTop .gbar{height:14px;margin-top:6px;position:relative}
+#hTop .loc{font-size:12px;color:var(--muted);margin-top:6px}
+#hEvent{left:50%;top:104px;transform:translateX(-50%);text-align:center;background:var(--pink);border-color:#ff8fc0;animation:pulse 1s infinite alternate;width:max-content;max-width:90vw}
+#hEvent b{display:block;font:900 18px var(--disp);letter-spacing:-.01em}
+#hEvent span{font-size:13px}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.04)}}
+#hTR{right:16px;top:16px;width:230px}
+.lvl{display:flex;gap:10px;align-items:center}
+.lvl .n{width:46px;height:46px;border-radius:50%;background:var(--teal);color:#05201b;display:grid;place-items:center;font:900 18px var(--disp);flex:none;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25)}
+.lvl .t{font:700 14px var(--text);line-height:1.2}
+.xbar{height:8px;border-radius:6px;background:#1b2350;overflow:hidden;margin-top:6px}
+.xbar i{display:block;height:100%;width:0;background:var(--teal)}
+#hRoom{margin-top:8px;font-size:13px;color:var(--muted);border-top:2px solid var(--line);padding-top:8px}
+#hRoom b{color:var(--ink);font:800 15px var(--disp);letter-spacing:.12em}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
+#cross i{position:absolute;width:4px;height:4px;border-radius:2px;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.6);top:11px}
+#cross i:nth-child(1){left:3px}#cross i:nth-child(2){left:11px}#cross i:nth-child(3){left:19px}
+#cross.on i{background:var(--slime);height:9px;top:8px}
+#tgt{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);text-align:center;font:700 12px var(--text);text-shadow:0 1px 3px #000}
+#tgt .tb{width:120px;height:7px;border-radius:5px;background:rgba(0,0,0,.55);overflow:hidden;margin:4px auto 0}
+#tgt .tb i{display:block;height:100%;background:var(--slime)}
+#combo{position:absolute;left:calc(50% + 70px);top:calc(50% - 46px);transform:rotate(-6deg);text-align:left}
+#combo b{font:900 40px/1 var(--disp);color:var(--gold);text-shadow:0 3px 0 #a86a00,0 0 18px rgba(255,180,0,.6);letter-spacing:-.03em}
+#combo span{display:block;font:800 12px var(--disp);color:#fff;text-shadow:0 2px 0 #000}
+#combo .cb{width:90px;height:5px;background:rgba(0,0,0,.5);border-radius:3px;margin-top:4px;overflow:hidden}
+#combo .cb i{display:block;height:100%;background:var(--gold)}
+#hBC{left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 14px;white-space:nowrap}
+#hBC .fk{font:800 14px var(--disp);letter-spacing:-.01em}
+#hBC .fk small{display:block;font:500 12px var(--text);color:var(--muted);letter-spacing:0}
+#hBC svg.fi{width:16px;height:42px}
+#hints{position:absolute;left:16px;bottom:16px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;line-height:1.7;max-width:330px}
+#hints kbd{font:700 12px var(--text);background:rgba(12,18,48,.85);border-radius:6px;padding:2px 6px}
+#chat{position:absolute;left:16px;bottom:16px;width:min(380px,calc(100vw - 32px))}
+#chatLog{display:flex;flex-direction:column;gap:3px;font-size:14px;text-shadow:0 1px 3px #000;margin-bottom:6px}
+#chatLog div{background:rgba(12,18,48,.55);border-radius:8px;padding:3px 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere;animation:fadeOut 12s forwards}
+#chatLog div b{margin-right:6px}
+@keyframes fadeOut{0%,85%{opacity:1}100%{opacity:0}}
+#chatIn{pointer-events:auto}
+#feed{position:absolute;right:16px;top:150px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;width:300px}
+#feed div{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;animation:feedIn .25s ease-out,fadeOut 6s forwards;max-width:100%}
+#feed div.gold{border-color:var(--gold);color:var(--gold)}
+#feed div.pink{border-color:var(--pink)}
+@keyframes feedIn{from{transform:translateX(30px);opacity:0}}
+#perks{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
+#perks .ph{position:absolute;bottom:100%;left:0;right:0;text-align:center;font:900 15px var(--disp);color:var(--gold);text-shadow:0 2px 0 #000;margin-bottom:6px}
+.pcard{width:190px;background:var(--panel2);border:2px solid var(--teal);border-radius:16px;padding:10px 12px;text-align:left;box-shadow:0 4px 0 #0b7564;animation:feedIn .3s}
+.pcard kbd{float:right;font:800 13px var(--disp);background:var(--teal);color:#05201b;border-radius:7px;padding:1px 7px}
+.pcard b{display:block;font:800 14px var(--disp);letter-spacing:-.01em;margin-bottom:3px}
+.pcard span{font-size:13px;color:var(--muted)}
+.pcard small{display:block;font-size:12px;color:var(--teal);margin-top:4px}
+#board{left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw)}
+#board h3{margin:0 0 8px;font:800 16px var(--disp)}
+#board table{width:100%;border-collapse:collapse;font-size:14px}
+#board td,#board th{padding:6px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+#board th{color:var(--muted);font-weight:500;font-size:12px}
+#board td.num,#board th.num{text-align:right;font-variant-numeric:tabular-nums}
+#boss{left:50%;top:104px;transform:translateX(-50%);width:min(520px,80vw);text-align:center;border-color:#7a4a1c;background:rgba(48,24,6,.92)}
+#boss b{font:900 16px var(--disp);color:#ffb86b}
+#boss .bb{height:14px;background:#2a1606;border-radius:8px;overflow:hidden;margin:6px 0 4px}
+#boss .bb i{display:block;height:100%;background:linear-gradient(90deg,#6b3e1f,#c47a2c)}
+#boss span{font-size:13px;color:#ffd7ad}
+#banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;width:max-content;max-width:92vw}
+#banner b{display:block;font:900 clamp(30px,5vw,58px)/1 var(--disp);letter-spacing:-.03em;color:var(--ink);text-shadow:0 5px 0 #2a3a86,0 0 30px rgba(0,0,0,.4)}
+#banner span{display:block;font:700 18px var(--text);margin-top:8px;text-shadow:0 2px 4px #000}
+#banner.gold b{color:var(--gold);text-shadow:0 5px 0 #a86a00,0 0 40px rgba(255,180,0,.6)}
+#banner.show{animation:bannerIn 2.6s forwards}
+@keyframes bannerIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}18%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
+#stink{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 35%,rgba(90,190,30,.85) 100%);opacity:0;mix-blend-mode:normal}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:6;background:#fff;opacity:0;transition:opacity .4s}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;will-change:transform}
+.lab .nm{font:700 13px var(--text);color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;padding:1px 6px;border-radius:6px}
+.lab .bub{display:block;background:#fff;color:#111;font:600 14px var(--text);border-radius:12px;padding:5px 10px;margin-bottom:4px;position:relative;max-width:240px;white-space:normal}
+.lab .bub::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.lab.npc .nm{color:#ffe7b0;font-weight:500;font-size:12px}
+.pop{position:absolute;left:0;top:0;font:900 22px var(--disp);letter-spacing:-.02em;color:var(--gold);text-shadow:0 3px 0 #6b4400,0 0 8px rgba(0,0,0,.5);transform:translate(-50%,-50%);white-space:nowrap}
+.pop.xp{color:var(--teal);font-size:15px;text-shadow:0 2px 0 #05201b}
+.pop.crit{color:#ff5a3c;font-size:18px}
+.pop.big{font-size:34px}
+.mark{position:absolute;left:0;top:0;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);background:var(--slime);border:2px solid #1f5c00;opacity:.85}
+
+/* ---------- pause / shop ---------- */
+#pause{background:rgba(6,9,26,.55);backdrop-filter:blur(3px)}
+.pp{width:min(1080px,100%);max-height:calc(100vh - 32px);background:var(--panel);border:2px solid var(--line);border-radius:26px;display:flex;flex-direction:column;overflow:hidden}
+.pt{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+.pt h2{margin:0;font:900 26px var(--disp);letter-spacing:-.03em;margin-right:auto}
+.pt .coins{display:flex;align-items:center;gap:8px;font:900 22px var(--disp);color:var(--gold);white-space:nowrap}
+.pt .coins .ic{width:26px;height:26px}
+.tabs{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;border-bottom:2px solid var(--line);flex:none}
+.tabs button{border:0;background:transparent;color:var(--muted);font:700 14px var(--text);padding:8px 12px;border-radius:10px;white-space:nowrap}
+.tabs button.on{background:#2a3a86;color:var(--ink)}
+.tabs button:hover{color:var(--ink)}
+.tb-body{padding:16px 20px 22px;overflow:auto;flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--panel2);border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .h b{font:800 15px var(--disp);letter-spacing:-.01em}
+.card .h span{font-size:12px;color:var(--muted);white-space:nowrap}
+.card p{margin:0;font-size:13px;color:var(--muted)}
+.card .v{font-size:14px}
+.card .v em{font-style:normal;color:var(--slime)}
+.card .btn{align-self:stretch;display:flex;align-items:center;justify-content:center;gap:6px}
+.card.lock{opacity:.6}
+.pips{display:flex;gap:2px;flex-wrap:wrap}
+.pips i{width:8px;height:8px;border-radius:2px;background:#1b2350}
+.pips i.on{background:var(--teal)}
+.forks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.fcard{background:var(--panel2);border:2px solid var(--line);border-radius:18px;padding:14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-items:start}
+.fcard svg{grid-row:span 4;width:44px;height:110px}
+.fcard b{font:800 14px var(--disp);letter-spacing:-.01em}
+.fcard p{margin:0;font-size:12px;color:var(--muted)}
+.fcard .pw{font-size:13px}
+.fcard .btn{grid-column:1/-1;margin-top:6px}
+.fcard.eq{border-color:var(--teal)}
+.fcard.golden{border-color:var(--gold);background:linear-gradient(160deg,rgba(255,201,40,.18),var(--panel2) 60%)}
+.fcard.golden b{color:var(--gold)}
+.hats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hat{background:var(--panel2);border:2px solid var(--line);border-radius:16px;padding:12px;text-align:left}
+.hat.on{border-color:var(--teal)}
+.hat b{display:block;font:700 14px var(--text)}
+.hat span{font-size:12px;color:var(--muted)}
+.hat:disabled{opacity:.5;cursor:not-allowed}
+.locs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.loccard{border-radius:18px;padding:14px;border:2px solid var(--line);display:flex;flex-direction:column;gap:6px;min-height:150px;position:relative;overflow:hidden}
+.loccard b{font:800 15px var(--disp);letter-spacing:-.01em;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.loccard span{font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.loccard .btn{margin-top:auto}
+.loccard.cur{outline:3px solid var(--gold);outline-offset:-2px}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.ach div{background:var(--panel2);border-radius:14px;padding:10px 12px;border:2px solid var(--line)}
+.ach div.done{border-color:var(--gold)}
+.ach b{display:block;font:700 14px var(--text)}
+.ach div.done b{color:var(--gold)}
+.ach span{font-size:12px;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.box{background:var(--panel2);border:2px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.box h3{margin:0;font:800 16px var(--disp)}
+.box p{margin:0;font-size:14px;color:var(--muted)}
+.code{font:900 44px var(--disp);letter-spacing:.18em;color:var(--gold)}
+.plist{display:flex;flex-direction:column;gap:6px}
+.plist div{display:flex;align-items:center;gap:8px;font-size:14px}
+.plist i{width:14px;height:14px;border-radius:50%;flex:none}
+.slider{display:grid;grid-template-columns:150px minmax(0,1fr) 56px;gap:10px;align-items:center;font-size:14px}
+.slider output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--teal)}
+.stat-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.stat-list div{background:#0a0f28;border-radius:12px;padding:8px 10px;font-size:13px;color:var(--muted)}
+.stat-list b{display:block;color:var(--ink);font:800 16px var(--disp);letter-spacing:-.02em}
+
+/* ---------- golden ceremony ---------- */
+#cer{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#120b00;overflow:hidden;padding:16px}
+#cer .rays{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(from 0deg,rgba(255,201,40,.22) 0 8deg,transparent 8deg 18deg);animation:spin 18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#cer .in{position:relative;text-align:center;max-width:640px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#cer .k{font:800 16px var(--disp);letter-spacing:.2em;color:#ffe9a8}
+#cer svg{width:90px;height:230px;color:var(--gold);filter:drop-shadow(0 0 30px rgba(255,200,40,.9)) drop-shadow(0 6px 0 #a86a00);animation:float 2.4s ease-in-out infinite alternate}
+@keyframes float{from{transform:translateY(-8px) rotate(-6deg)}to{transform:translateY(8px) rotate(6deg)}}
+#cer h1{margin:0;font:900 clamp(40px,8vw,84px)/.95 var(--disp);letter-spacing:-.04em;color:var(--gold);text-shadow:0 6px 0 #a86a00,0 0 60px rgba(255,190,0,.7)}
+#cer .st{font:700 20px var(--text)}
+#cer .st b{font:900 34px var(--disp);color:#fff;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#cer p{margin:0;color:#ffe9a8;font-size:16px}
+#cer small{color:#c9a85a}
+
+#load{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0c1230;font:800 20px var(--disp);color:var(--gold)}
+#load span{display:block;font:500 14px var(--text);color:var(--muted);text-align:center;margin-top:8px}
+
+@media (max-width:860px){
+  .cab{grid-template-columns:minmax(0,1fr)}
+  #hTop{width:calc(100vw - 32px);top:auto;bottom:70px}
+  #hTR{width:190px}
+  #feed{display:none}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .logo .forkart{display:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-coin" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#e09200"/><circle cx="16" cy="15" r="13" fill="#ffc928"/><circle cx="16" cy="15" r="10" fill="#ffd95e"/><path d="M12.2 8.5v5.6c0 1.8 1.3 2.9 2.8 3.2v5.8h2v-5.8c1.5-.3 2.8-1.4 2.8-3.2V8.5h-1.2v4.8h-1.1V8.5h-1.2v4.8h-1.1V8.5H14v4.8h-1.1V8.5z" fill="#b86e00"/></symbol>
+  <symbol id="i-toilet" viewBox="0 0 32 32"><rect x="6" y="3" width="12" height="11" rx="2.5" fill="currentColor"/><path d="M3.5 14.5h25c0 6-4 9.2-8.5 10.3l1 4.7H11l1-4.7c-4.5-1.1-8.5-4.3-8.5-10.3z" fill="currentColor"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 64"><rect x="3" y="1" width="3" height="18" rx="1.5" fill="currentColor"/><rect x="8" y="1" width="3" height="18" rx="1.5" fill="currentColor"/><rect x="13" y="1" width="3" height="18" rx="1.5" fill="currentColor"/><rect x="18" y="1" width="3" height="18" rx="1.5" fill="currentColor"/><path d="M3 16h18v3c0 5-4 8-7 9v4h-4v-4c-3-1-7-4-7-9z" fill="currentColor"/><rect x="9" y="30" width="6" height="33" rx="3" fill="currentColor"/></symbol>
+</svg>
+
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="stink"></div>
+<div id="flash"></div>
+
+<div id="load">Несу вилку…<span id="loadSub">Загружаю 3D-движок и сантехнику</span></div>
+
+<div id="menu" class="screen" hidden>
+  <div class="cab">
+    <section class="logo">
+      <svg class="forkart"><use href="#i-fork"/></svg>
+      <h1><span>ЗОЛОТАЯ</span>ВИЛКА</h1>
+      <p class="tag">Кооперативная чистка унитазов вилкой. Почисти <b>10&nbsp;000 унитазов</b> — и тебе дадут золотую вилку. Она чистит на <b>0,005%</b> быстрее.</p>
+      <div class="goalmini"><div class="row"><span>До золотой вилки</span><b id="mGoal">0 / 10 000</b></div><div class="gbar"><i id="mGoalFill"></i></div></div>
+      <div class="save-stats">
+        <div><b id="mLvl">1</b><span>уровень</span></div>
+        <div><b id="mCoins">0</b><span>монет</span></div>
+        <div><b id="mFork">Пластик</b><span>вилка</span></div>
+      </div>
+    </section>
+    <section class="side">
+      <div><label for="inName">Как тебя звать, вилкоман?</label><input id="inName" class="field" maxlength="16" autocomplete="off"></div>
+      <div><label>Цвет комбинезона</label><div class="swatches" id="swatches"></div></div>
+      <button class="btn big pink" id="bSolo">Играть одному</button>
+      <button class="btn big teal" id="bHost">Создать комнату с друзьями</button>
+      <div class="or">или зайти к другу</div>
+      <div class="join"><input id="inCode" class="field" maxlength="4" placeholder="КОД" autocomplete="off" spellcheck="false"><button class="btn big" id="bJoin">Войти</button></div>
+      <div class="net" id="netMsg"></div>
+      <div class="keys"><kbd>WASD</kbd> ходить · <kbd>ЛКМ</kbd> тыкать вилкой · <kbd>ПКМ</kbd> толкнуть · <kbd>F</kbd> кинуть рулон · <kbd>B</kbd> магазин · <kbd>Enter</kbd> чат · <kbd>Tab</kbd> игроки · <kbd>V</kbd> камера</div>
+    </section>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div id="hTL" class="hp"><div class="coins"><svg class="ic"><use href="#i-coin"/></svg><span id="hCoins">0</span></div><div class="sub" id="hSub">0 унитазов · 0/с</div></div>
+  <div id="hTop" class="hp"><div class="gl"><span>ДО ЗОЛОТОЙ ВИЛКИ</span><b id="hGoal">0 / 10 000</b></div><div class="gbar"><i id="hGoalFill"></i></div><div class="loc" id="hLoc"></div></div>
+  <div id="hEvent" class="hp" hidden><b id="hEvName"></b><span id="hEvDesc"></span></div>
+  <div id="boss" class="hp" hidden><b>ЗАСОР ВЕКА</b><div class="bb"><i id="bossFill"></i></div><span id="bossTxt"></span></div>
+  <div id="hTR" class="hp"><div class="lvl"><div class="n" id="hLvl">1</div><div style="flex:1"><div class="t" id="hTitle">Стажёр</div><div class="xbar"><i id="hXp"></i></div></div></div><div id="hRoom" hidden></div></div>
+  <div id="cross"><i></i><i></i><i></i></div>
+  <div id="tgt" hidden><span id="tName"></span><div class="tb"><i id="tFill"></i></div></div>
+  <div id="combo" hidden><b id="cNum">×2</b><span id="cTxt">КОМБО</span><div class="cb"><i id="cFill"></i></div></div>
+  <div id="banner"></div>
+  <div id="perks" hidden></div>
+  <div id="hBC" class="hp"><svg class="fi" id="hForkIc"><use href="#i-fork"/></svg><div class="fk" id="hFork"></div></div>
+  <div id="hints"></div>
+  <div id="chat"><div id="chatLog"></div><input id="chatIn" class="field" maxlength="90" placeholder="Сообщение… (Enter)" hidden></div>
+  <div id="feed"></div>
+  <div id="board" class="hp" hidden></div>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div class="pp">
+    <div class="pt"><h2>Сортирная</h2><div class="coins"><svg class="ic"><use href="#i-coin"/></svg><span id="pCoins">0</span></div><button class="btn big pink" id="bResume">Продолжить</button></div>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="tb-body" id="tabBody"></div>
+  </div>
+</div>
+
+<div id="cer" hidden>
+  <div class="rays"></div>
+  <div class="in">
+    <div class="k">10 000 УНИТАЗОВ</div>
+    <svg><use href="#i-fork"/></svg>
+    <h1>ЗОЛОТАЯ ВИЛКА</h1>
+    <div class="st">Скорость чистки: <b id="cerNum">100,000%</b></div>
+    <p>Теперь ты чистишь унитазы на 0,005% быстрее*.</p>
+    <small>*по сравнению со швейцарской вилкой. Ты джва года этого ждал.</small>
+    <button class="btn big gold" id="bCer" style="margin-top:10px">Принять с честью</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+// ============================================================ utils
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const TAU = Math.PI * 2;
+function rng32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fmt(n) {
+  n = Math.floor(n || 0);
+  if (Math.abs(n) < 1e6) return n.toLocaleString('ru-RU');
+  const units = [[1e18, 'квнт'], [1e15, 'квдр'], [1e12, 'трлн'], [1e9, 'млрд'], [1e6, 'млн']];
+  for (const [v, u] of units) if (Math.abs(n) >= v) { const x = n / v; return x.toFixed(x < 10 ? 2 : x < 100 ? 1 : 0).replace('.', ',') + ' ' + u; }
+}
+const fmt1 = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',');
+function plural(n, a, b, c) { n = Math.abs(n) % 100; const n1 = n % 10; if (n > 10 && n < 20) return c; if (n1 > 1 && n1 < 5) return b; if (n1 === 1) return a; return c; }
+
+// ============================================================ game data
+const GOLD_GOAL = 10000;
+const GOLD_IDX = 7;
+const FORKS = [
+  { id: 'plastic', name: 'Пластиковая вилка', short: 'Пластик', desc: 'Из шаурмичной. Гнётся, но не сдаётся.', power: 1, cost: 0, req: 0, prongs: 4, color: 0xf4f4f4, handle: 0xf4f4f4, metal: 0, len: 1 },
+  { id: 'alu', name: 'Алюминиевая вилка', short: 'Алюминий', desc: 'Из советской столовой. Пахнет котлетой.', power: 2.5, cost: 150, req: 25, prongs: 4, color: 0xaab4bf, handle: 0xaab4bf, metal: 0.55, len: 1 },
+  { id: 'steel', name: 'Вилка «Нержавейка»', short: 'Нержавейка', desc: 'Блестит, как унитаз после тебя.', power: 6, cost: 1200, req: 100, prongs: 4, color: 0xe3e9f0, handle: 0x2b313b, metal: 0.95, len: 1.05 },
+  { id: 'fondue', name: 'Вилка для фондю', short: 'Фондю', desc: 'Длинная, тонкая, аристократичная.', power: 15, cost: 9000, req: 300, prongs: 2, color: 0xe6ecf2, handle: 0xff2e88, metal: 0.9, len: 1.4 },
+  { id: 'pitch', name: 'Колхозные вилы', short: 'Вилы', desc: 'Сено подождёт. Тут дела поважнее.', power: 40, cost: 60000, req: 1000, prongs: 3, color: 0x8a929c, handle: 0x9b6a3c, metal: 0.7, len: 1.9 },
+  { id: 'trident', name: 'Трезубец Посейдона', short: 'Трезубец', desc: 'Повелевает всеми водами. Даже этими.', power: 110, cost: 400000, req: 2500, prongs: 3, color: 0x2fd3ff, handle: 0x1a3a8a, metal: 0.9, len: 1.6, barbs: true },
+  { id: 'swiss', name: 'Швейцарская вилка-мультитул', short: 'Швейцарская', desc: '14 функций. Используется одна.', power: 300, cost: 2500000, req: 5000, prongs: 4, color: 0xe3e9f0, handle: 0xd81e2c, metal: 0.95, len: 1.1 },
+  { id: 'gold', name: 'ЗОЛОТАЯ ВИЛКА', short: 'ЗОЛОТАЯ', desc: 'Выдаётся за 10 000 унитазов. Чистит на 0,005% быстрее.', power: 300 * 1.00005, cost: 0, req: GOLD_GOAL, prongs: 4, color: 0xffc928, handle: 0xffb300, metal: 1, len: 1.1, golden: true, award: true },
+];
+
+const UPG = [
+  { id: 'sharp', name: 'Заточка зубцов', desc: 'Урон за один тычок', base: 15, k: 1.28, max: 60, val: (L) => 1 + 0.3 * L, show: (v) => '×' + fmt1(v) },
+  { id: 'wrist', name: 'Кистевой тренажёр', desc: 'Тычков в секунду', base: 25, k: 1.42, max: 26, val: (L) => 4 + 0.6 * L, show: (v) => fmt1(v) + '/с' },
+  { id: 'crit', name: 'Удача сантехника', desc: 'Шанс крита (урон ×3)', base: 80, k: 1.5, max: 15, val: (L) => 0.03 + 0.03 * L, show: (v) => Math.round(v * 100) + '%' },
+  { id: 'prong', name: 'Лишний зубец', desc: 'Урон по соседним пятнам', base: 120, k: 1.55, max: 10, val: (L) => 0.12 * L, show: (v) => Math.round(v * 100) + '%' },
+  { id: 'reach', name: 'Длинная рука', desc: 'Дальность тычка', base: 40, k: 1.6, max: 10, val: (L) => 2.1 + 0.15 * L, show: (v) => fmt1(v) + ' м' },
+  { id: 'shoes', name: 'Кроссовки «Абибас»', desc: 'Скорость бега', base: 30, k: 1.5, max: 10, val: (L) => 4.4 + 0.35 * L, show: (v) => fmt1(v) + ' м/с' },
+  { id: 'nose', name: 'Прищепка на нос', desc: 'Защита от вони', base: 50, k: 1.45, max: 9, val: (L) => 0.1 * L, show: (v) => Math.round(v * 100) + '%' },
+  { id: 'tips', name: 'Чаевые', desc: 'Монет за унитаз', base: 100, k: 1.33, max: 60, val: (L) => 1 + 0.15 * L, show: (v) => '×' + v.toFixed(2).replace('.', ',') },
+  { id: 'bot', name: 'Вилкобот', desc: 'Робот-пылесос с вилкой. Чистит сам и засчитывает унитазы тебе', base: 300, k: 2.3, max: 10, val: (L) => L, show: (v) => v + ' шт.' },
+  { id: 'botfw', name: 'Прошивка вилкобота', desc: 'Урон вилкоботов', base: 400, k: 1.45, max: 40, val: (L) => 1 + 0.5 * L, show: (v) => '×' + fmt1(v), needs: 'bot' },
+  { id: 'botspd', name: 'Турбо-колёса', desc: 'Скорость вилкоботов', base: 250, k: 1.6, max: 8, val: (L) => 1.5 + 0.3 * L, show: (v) => fmt1(v) + ' м/с', needs: 'bot' },
+];
+
+const PERKS = [
+  { id: 'double', name: 'Двойной тычок', desc: '+8% шанс ударить дважды', max: 5 },
+  { id: 'wrist', name: 'Крепкое запястье', desc: '+8% к скорости тычков', max: 5 },
+  { id: 'reson', name: 'Фаянсовый резонанс', desc: 'Чистый унитаз бьёт ближайший грязный на 15%', max: 5 },
+  { id: 'slip', name: 'Скользкий тип', desc: 'Не поскальзываешься в лужах', max: 1 },
+  { id: 'nose', name: 'Сантехнический нюх', desc: 'Грязные унитазы видно сквозь стены', max: 1 },
+  { id: 'combo', name: 'Комбо-маньяк', desc: '+1,5 с к окну комбо', max: 5 },
+  { id: 'goldfind', name: 'Золотоискатель', desc: '+50% шанс золотой какашки', max: 5 },
+  { id: 'splash', name: 'Брызги удачи', desc: 'Крит задевает все пятна вокруг', max: 1 },
+  { id: 'cheap', name: 'Халявщик', desc: '−6% к ценам в магазине', max: 5 },
+  { id: 'team', name: 'Командный дух', desc: '+10% монет за каждого друга в комнате', max: 5 },
+  { id: 'throw', name: 'Мощный бросок', desc: 'Рулон чистит пятна и толкает сильнее', max: 3 },
+  { id: 'bots', name: 'Любимчики', desc: '+20% урона вилкоботов', max: 5 },
+  { id: 'adren', name: 'Адреналин', desc: '+15% скорости на 3 с после унитаза', max: 3 },
+  { id: 'xp', name: 'Зубрила', desc: '+10% опыта', max: 5 },
+  { id: 'stomach', name: 'Железный желудок', desc: '+20% защиты от вони', max: 3 },
+  { id: 'magnet', name: 'Скупердяй', desc: '+8% монет', max: 5 },
+];
+
+const LOCS = [
+  { id: 'school', name: 'Школьный туалет №13', lvl: 1, tier: 1, side: 4, back: 0, kind: 'classic', floor: ['#1f8f78', '#dff7f1'], wall: '#5fd0b6', wallB: '#e8fbf6', ceil: '#bfe2da', fog: 0x9fd8cb, porc: 0xf3f8ff, seat: 0x1d1f24, part: 0x2a7fd4, graffiti: ['ВИЛКА — СИЛА', 'здесь был Вася', '11«Б» лохи', 'НЕ БРОСАЙТЕ ВИЛКИ В УНИТАЗ'] },
+  { id: 'station', name: 'Вокзал «Курский»', lvl: 4, tier: 2, side: 5, back: 2, kind: 'squat', floor: ['#4b5566', '#7d889b'], wall: '#8f7fd6', wallB: '#d8d2ff', ceil: '#9b98b8', fog: 0x8f8ab0, porc: 0xe8eef5, seat: 0x333333, part: 0x4b3f9e, graffiti: ['ВХОД 30 РУБ', 'ЦОЙ ЖИВ', 'поезд ушёл', 'ВИЛКИ НЕ ВЫДАЁМ'] },
+  { id: 'cafe', name: 'Кафе «У Ашота», трасса М4', lvl: 9, tier: 3, side: 5, back: 3, kind: 'classic', floor: ['#c8202f', '#f6f6f6'], wall: '#ffd23f', wallB: '#fff3b0', ceil: '#e9d79a', fog: 0xd8c27a, porc: 0xf3f8ff, seat: 0xc8202f, part: 0x1f6fd1, graffiti: ['ШАУРМА 24/7', 'Ашот, верни сдачу', 'тут был дальнобой', 'МОЙТЕ РУКИ'] },
+  { id: 'fest', name: 'Фестиваль «Пиво-Рок»', lvl: 15, tier: 4, side: 6, back: 4, kind: 'bio', outdoor: true, floor: ['#3a9a3c', '#46ab47'], wall: '#79c8ff', wallB: '#79c8ff', ceil: '#79c8ff', fog: 0x9fdcff, porc: 0xdde7f2, seat: 0x222222, part: 0x1e6be0, graffiti: [] },
+  { id: 'club', name: 'Клуб «Неон»', lvl: 22, tier: 5, side: 6, back: 4, kind: 'classic', dark: true, floor: ['#140a2a', '#24124a'], wall: '#1d0f3d', wallB: '#2c1760', ceil: '#0c0620', fog: 0x150a33, porc: 0x15151c, seat: 0xff2e88, part: 0x2fd3ff, graffiti: ['DJ ВИЛКА', 'feat. Унитаз', 'NO FORKS ON DANCEFLOOR'] },
+  { id: 'space', name: 'Станция «Мир-2»', lvl: 30, tier: 6, side: 6, back: 4, kind: 'space', floor: ['#c7d1de', '#a9b5c7'], wall: '#dfe7f1', wallB: '#f5f8fc', ceil: '#cfd8e4', fog: 0xbfcbe0, porc: 0xd9e1ea, seat: 0xff6a00, part: 0x5a6a85, graffiti: ['НЕ СМЫВАТЬ В НЕВЕСОМОСТИ', 'Гагарин был здесь'] },
+  { id: 'palace', name: 'Дворец олигарха', lvl: 40, tier: 7, side: 7, back: 4, kind: 'gold', floor: ['#0f3d2e', '#f1f1f1'], wall: '#7b1235', wallB: '#a31d4a', ceil: '#3b0a1c', fog: 0x4a0f24, porc: 0xffc928, seat: 0xffffff, part: 0x3b0a1c, graffiti: ['Собственность Вован Вованыча'] },
+];
+
+const HATS = [
+  { id: 'none', name: 'Без шапки', req: 'Всегда с тобой', ok: () => true },
+  { id: 'roll', name: 'Рулон-шапка', req: '10 унитазов', ok: (s) => s.toilets >= 10 },
+  { id: 'plunger', name: 'Вантуз', req: '100 унитазов', ok: (s) => s.toilets >= 100 },
+  { id: 'cap', name: 'Кепка сантехника', req: '10 уровень', ok: (s) => s.level >= 10 },
+  { id: 'bucket', name: 'Ведро', req: 'Толкнуть 50 посетителей', ok: (s) => s.st.pokes >= 50 },
+  { id: 'party', name: 'Колпак', req: 'Комбо ×25', ok: (s) => s.st.maxCombo >= 25 },
+  { id: 'duck', name: 'Резиновая уточка', req: 'Победить Засор века', ok: (s) => s.st.boss >= 1 },
+  { id: 'crown', name: 'Фаянсовая корона', req: '1 000 унитазов', ok: (s) => s.toilets >= 1000 },
+  { id: 'halo', name: 'Золотой нимб', req: 'Получить золотую вилку', ok: (s) => s.forks.includes(GOLD_IDX) },
+];
+
+const ACH = [
+  { id: 'first', name: 'Первая грязь', desc: 'Почистить первый унитаз', ok: (s) => s.toilets >= 1, coins: 20 },
+  { id: 't100', name: 'Сотка', desc: '100 унитазов', ok: (s) => s.toilets >= 100, coins: 500 },
+  { id: 't1000', name: 'Тысячник', desc: '1 000 унитазов', ok: (s) => s.toilets >= 1000, coins: 50000 },
+  { id: 't5000', name: 'Полпути до золота', desc: '5 000 унитазов', ok: (s) => s.toilets >= 5000, coins: 1e6 },
+  { id: 'golden', name: 'Джва года ждал', desc: 'Получить золотую вилку', ok: (s) => s.forks.includes(GOLD_IDX), coins: 0 },
+  { id: 'combo10', name: 'Фаянсовый берсерк', desc: 'Комбо ×10', ok: (s) => s.st.maxCombo >= 10, coins: 300 },
+  { id: 'combo25', name: 'Ниндзя-сантехник', desc: 'Комбо ×25', ok: (s) => s.st.maxCombo >= 25, coins: 5000 },
+  { id: 'poke', name: 'Не мешай работать', desc: 'Толкнуть 50 посетителей', ok: (s) => s.st.pokes >= 50, coins: 400 },
+  { id: 'tp', name: 'Бумажный снайпер', desc: 'Попасть рулоном 25 раз', ok: (s) => s.st.tp >= 25, coins: 400 },
+  { id: 'boss', name: 'Засор века побеждён', desc: 'Победить босса', ok: (s) => s.st.boss >= 1, coins: 2000 },
+  { id: 'coop', name: 'Командная работа', desc: '50 унитазов вместе с друзьями', ok: (s) => s.st.coop >= 50, coins: 3000 },
+  { id: 'goldpoo', name: 'Золотоискатель', desc: 'Найти золотую какашку', ok: (s) => s.st.gold >= 1, coins: 200 },
+  { id: 'lvl10', name: 'Вилкоман', desc: '10 уровень', ok: (s) => s.level >= 10, coins: 1000 },
+  { id: 'bots5', name: 'Армия вилкоботов', desc: '5 вилкоботов', ok: (s) => (s.up.bot || 0) >= 5, coins: 20000 },
+  { id: 'palace', name: 'К олигарху', desc: 'Открыть Дворец олигарха', ok: (s) => s.level >= 40, coins: 1e5 },
+];
+
+const TITLES = [[1, 'Стажёр-вилочник'], [5, 'Младший тыкальщик'], [10, 'Вилкоман'], [15, 'Гроза фаянса'], [20, 'Мастер сортира'], [25, 'Санитарный самурай'], [30, 'Повелитель стульчаков'], [40, 'Вилочный магистр'], [50, 'Архисантехник'], [60, 'Легенда канализации'], [75, 'Бог фаянса'], [100, 'Тот, кто ждал джва года']];
+const titleFor = (L) => { let t = TITLES[0][1]; for (const [l, n] of TITLES) if (L >= l) t = n; return t; };
+
+const NPC_NAMES = ['Толик после шаурмы', 'Студент Миша', 'Дальнобойщик Валера', 'Бабушка Зина', 'Турист из Бали', 'Офисный Игорь', 'Сосед Петрович', 'Блогер Ксюша', 'Охранник Гена', 'Ашот', 'Курьер Самокатыч', 'Программист Олег', 'Таксист Рустам', 'Фитоняшка Лена', 'Пенсионер Борис', 'Школьник Тимоха', 'Рэпер МС Сток', 'Конкурент-сантехник', 'Тамада Эдуард', 'Мужик с пивом', 'Девушка с кофе', 'Сомелье Аркадий'];
+const SAY_IN = ['Мне СРОЧНО!', 'Ох, шаурма…', 'Где тут свободно?', 'Не смотри на меня!', 'Зачем тебе вилка?!', 'Я на минутку', 'Это всё борщ', 'Тут есть бумага?', 'Кто здесь?!', 'Опять очередь…', 'Я ненадолго, честно', 'Пустите, я после чебурека'];
+const SAY_OUT = ['Фух…', 'Простите…', 'Сами уберёте?', 'Удачи с вилкой', 'Это не я', 'Смывать не буду', 'Красота!', 'Ну, бывает', 'Там это… сами увидите'];
+const SAY_POKE = ['Ай!', 'Э, ты чё?!', 'Полиция!', 'Вилкой не тычь!', 'Да я ж сижу!', 'Я на тебя жалобу напишу', 'Больно же!'];
+
+// stain kinds: hp multiplier, colors, size range
+const STAIN = {
+  poo: { hp: 1, col: 0x5a3418, s: [0.05, 0.075], name: 'Какашка' },
+  turd: { hp: 2, col: 0x4e2c12, s: [0.07, 0.08], name: 'Кое-что в воде' },
+  pee: { hp: 0.6, col: 0xe8bd00, s: [0.09, 0.16], name: 'Лужица', flat: true },
+  slime: { hp: 1.4, col: 0x63d12a, s: [0.05, 0.08], name: 'Шаурма-слизь', glow: 0x1c4d00 },
+  gum: { hp: 2.5, col: 0xff5fa2, s: [0.03, 0.045], name: 'Жвачка' },
+  mold: { hp: 1.8, col: 0x2b3a1f, s: [0.055, 0.075], name: 'Плесень' },
+  gold: { hp: 3, col: 0xffc928, s: [0.07, 0.08], name: 'ЗОЛОТАЯ КАКАШКА', glow: 0x7a4c00, metal: true },
+};
+
+// ============================================================ save
+const SAVE_KEY = 'zolotaya-vilka-v1';
+const COLORS = ['#ff2e88', '#19c3a6', '#ffc928', '#3d7bff', '#ff6a2b', '#9b5cff', '#7cff4f', '#f4f8ff', '#ff4d5e', '#2fd3ff'];
+function defaultSave() {
+  return {
+    v: 1, name: 'Вилкоман' + randi(10, 99), color: pick(COLORS), coins: 0, total: 0, toilets: 0, xp: 0, level: 1,
+    up: {}, perks: {}, forks: [0], fork: 0, hat: 'none', ach: {}, loc: 0, perkPending: 0,
+    st: { pokes: 0, tp: 0, boss: 0, coop: 0, maxCombo: 0, gold: 0, time: 0, stains: 0 },
+    set: { sens: 1, fov: 78, sfx: 0.8, music: 0.3 },
+  };
+}
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const d = JSON.parse(raw), def = defaultSave();
+      return Object.assign(def, d, { st: Object.assign(def.st, d.st || {}), set: Object.assign(def.set, d.set || {}) });
+    }
+  } catch (e) { /* private mode */ }
+  return defaultSave();
+}
+let S = loadSave();
+let saveDirty = false;
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } saveDirty = false; }
+
+// ============================================================ derived stats
+const UL = (id) => S.up[id] || 0;
+const PL = (id) => S.perks[id] || 0;
+const upDef = (id) => UPG.find((u) => u.id === id);
+const upVal = (id) => upDef(id).val(UL(id));
+function stats() {
+  const f = FORKS[S.fork];
+  return {
+    power: f.power * upVal('sharp'),
+    rate: upVal('wrist') * (1 + 0.08 * PL('wrist')),
+    crit: upVal('crit'), critMult: 3,
+    splash: upVal('prong'),
+    reach: upVal('reach') + (f.len - 1) * 0.7,
+    speed: upVal('shoes'),
+    stinkRes: Math.min(0.95, upVal('nose') + 0.2 * PL('stomach')),
+    coinMult: upVal('tips') * (1 + 0.08 * PL('magnet')),
+    xpMult: 1 + 0.1 * PL('xp'),
+    bots: UL('bot'),
+    botDps: f.power * 1.6 * upVal('botfw') * (1 + 0.2 * PL('bots')),
+    botSpeed: upVal('botspd'),
+    double: 0.08 * PL('double'),
+    comboWin: 5 + 1.5 * PL('combo'),
+    goldMult: 1 + 0.5 * PL('goldfind'),
+    discount: Math.max(0.5, 1 - 0.06 * PL('cheap')),
+  };
+}
+function myDps() { const s = stats(); return s.power * s.rate * (1 + s.crit * 2) * (1 + s.double) + s.bots * s.botDps; }
+const upCost = (u) => Math.ceil(u.base * Math.pow(u.k, UL(u.id)) * stats().discount);
+const forkCost = (i) => Math.ceil(FORKS[i].cost * stats().discount);
+const xpNeed = (L) => Math.floor(30 * Math.pow(L, 2.1));
+const coinPerStain = (tier) => 2 * Math.pow(3.6, tier - 1);
+const xpPerStain = (tier) => 6 * Math.pow(2.8, tier - 1);
+const stainHp = (tier) => 4 * Math.pow(3.2, tier - 1);
+
+// ============================================================ audio (all synthesized, no files)
+const _ap = new THREE.Vector3();
+const AU = {
+  ctx: null, sfxG: null, musG: null, nb: null, humG: null, musT: null,
+  init() {
+    if (this.ctx) return;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    try { this.ctx = new C(); } catch (e) { return; }
+    const c = this.ctx;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.ratio.value = 5; comp.connect(c.destination);
+    this.sfxG = c.createGain(); this.sfxG.connect(comp);
+    this.musG = c.createGain(); this.musG.connect(comp);
+    const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.nb = b;
+    this.setVol();
+    this.startHum();
+    this.startMusic();
+  },
+  resume() { this.init(); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  setVol() { if (!this.ctx) return; this.sfxG.gain.value = S.set.sfx; this.musG.gain.value = S.set.music * 0.55; },
+  dest(pos, vol = 1) {
+    const c = this.ctx; if (!c) return null;
+    let v = vol, pan = 0;
+    if (pos) {
+      const d = camera.position.distanceTo(pos);
+      v *= Math.pow(clamp(1 - d / 24, 0, 1), 1.4);
+      if (v < 0.01) return null;
+      _ap.copy(pos).applyMatrix4(camera.matrixWorldInverse);
+      pan = clamp(_ap.x / (Math.abs(_ap.z) + 1.2), -0.85, 0.85);
+    }
+    const g = c.createGain(); g.gain.value = v;
+    if (pos && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(this.sfxG); } else g.connect(this.sfxG);
+    return g;
+  },
+  osc(type, f0, f1, dur, vol, o = {}) {
+    const c = this.ctx; if (!c) return;
+    const out = o.dest || this.dest(o.pos); if (!out) return;
+    const t = c.currentTime + (o.delay || 0);
+    const os = c.createOscillator(); os.type = type;
+    os.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) os.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + (o.attack || 0.005));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    os.connect(g); g.connect(out); os.start(t); os.stop(t + dur + 0.05);
+  },
+  noise(dur, vol, o = {}) {
+    const c = this.ctx; if (!c) return;
+    const out = o.dest || this.dest(o.pos); if (!out) return;
+    const t = c.currentTime + (o.delay || 0);
+    const s = c.createBufferSource(); s.buffer = this.nb;
+    const f = c.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q || 1;
+    f.frequency.setValueAtTime(o.f || 1000, t);
+    if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + (o.attack || 0.004));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out);
+    s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  },
+  // ---------- effects
+  scrape(metal, pos) {
+    this.noise(0.07, 0.22, { f: rand(1600, 3600), q: 2.5, pos });
+    if (metal > 0.3) this.osc('sine', rand(2800, 4600), rand(2600, 4200), 0.06, 0.05 * metal, { pos });
+    else this.noise(0.05, 0.12, { type: 'lowpass', f: 700, pos });
+  },
+  squish(pos) { this.noise(0.14, 0.32, { type: 'lowpass', f: 900, f1: 180, pos }); this.osc('sine', 240, 80, 0.12, 0.18, { pos }); },
+  pop(pos) { this.osc('sine', 320, 980, 0.09, 0.24, { pos }); this.noise(0.04, 0.1, { type: 'highpass', f: 3000, pos }); },
+  tink() { this.osc('triangle', rand(2300, 2700), 2200, 0.07, 0.1); },
+  whoosh() { this.noise(0.13, 0.09, { f: 500, f1: 2200, q: 1.2 }); },
+  clean(combo, pos) {
+    const b = 523 * Math.pow(2, Math.min(combo, 24) / 24);
+    [0, 4, 7, 12].forEach((s, i) => this.osc('triangle', b * Math.pow(2, s / 12), b * Math.pow(2, s / 12), 0.22, 0.16, { delay: i * 0.055 }));
+    this.noise(0.35, 0.06, { type: 'highpass', f: 6000, delay: 0.1 });
+    if (pos) this.flush(pos, 0.6);
+  },
+  coin() { this.osc('square', 988, 988, 0.07, 0.05); this.osc('square', 1319, 1319, 0.12, 0.05, { delay: 0.07 }); },
+  flush(pos, vol = 1) {
+    this.noise(1.3, 0.34 * vol, { type: 'lowpass', f: 2600, f1: 260, q: 2, attack: 0.06, pos });
+    for (let i = 0; i < 6; i++) this.osc('sine', rand(250, 520), rand(120, 220), 0.12, 0.08 * vol, { delay: 0.3 + i * rand(0.08, 0.16), pos });
+  },
+  fart(pos, len = rand(0.35, 0.95)) {
+    const c = this.ctx; if (!c) return;
+    const out = this.dest(pos, 1.1); if (!out) return;
+    const t = c.currentTime, base = rand(58, 115);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base, t);
+    o.frequency.linearRampToValueAtTime(base * rand(0.55, 1.35), t + len);
+    const lfo = c.createOscillator(); lfo.frequency.value = rand(16, 38);
+    const lg = c.createGain(); lg.gain.value = 0.45;
+    const amp = c.createGain(); amp.gain.value = 0.55;
+    lfo.connect(lg); lg.connect(amp.gain);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = rand(420, 800); lp.Q.value = 5;
+    const env = c.createGain();
+    env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(0.5, t + 0.03);
+    env.gain.setValueAtTime(0.45, t + len - 0.08); env.gain.linearRampToValueAtTime(0.0001, t + len);
+    o.connect(amp); amp.connect(lp); lp.connect(env); env.connect(out);
+    o.start(t); lfo.start(t); o.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+    this.noise(len * 0.8, 0.08, { type: 'lowpass', f: 500, pos });
+  },
+  bonk(pos) { this.osc('sine', 190, 55, 0.18, 0.5, { pos }); this.noise(0.04, 0.2, { f: 1400, q: 3, pos }); },
+  crit() { this.osc('square', 1500, 700, 0.09, 0.07); },
+  step(pos) { this.noise(0.05, 0.05, { type: 'lowpass', f: 380, pos }); },
+  throwS() { this.noise(0.16, 0.12, { f: 900, f1: 280, q: 1.5 }); },
+  buy() { this.osc('square', 660, 990, 0.1, 0.06); this.coin(); },
+  denied() { this.osc('square', 210, 150, 0.16, 0.07); },
+  notify() { this.osc('sine', 880, 880, 0.1, 0.12); this.osc('sine', 1320, 1320, 0.14, 0.12, { delay: 0.08 }); },
+  ouch() { this.osc('triangle', 520, 260, 0.2, 0.18); },
+  levelup() {
+    [523, 659, 784, 1047].forEach((f, i) => this.osc('square', f, f, 0.12, 0.07, { delay: i * 0.09 }));
+    [523, 659, 784].forEach((f) => this.osc('triangle', f * 2, f * 2, 0.6, 0.06, { delay: 0.38 }));
+  },
+  siren() { for (let i = 0; i < 3; i++) { this.osc('sawtooth', 560, 900, 0.45, 0.06, { delay: i * 0.9 }); this.osc('sawtooth', 900, 560, 0.45, 0.06, { delay: i * 0.9 + 0.45 }); } },
+  babble(pos, n = 5, base = 260) {
+    for (let i = 0; i < n; i++) this.osc(i % 2 ? 'triangle' : 'square', base * rand(0.85, 1.35), base * rand(0.7, 1.2), 0.07, 0.05, { delay: i * 0.08, pos });
+  },
+  choir() {
+    const c = this.ctx; if (!c) return;
+    const t = c.currentTime, out = this.dest(null, 1);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; lp.connect(out);
+    const g = c.createGain(); g.connect(lp);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 1.6); g.gain.setValueAtTime(0.16, t + 5); g.gain.linearRampToValueAtTime(0.0001, t + 7.5);
+    for (const m of [48, 55, 60, 64, 67, 72]) for (const det of [-9, 0, 8]) {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); o.detune.value = det;
+      o.connect(g); o.start(t); o.stop(t + 7.6);
+    }
+    [72, 76, 79, 84, 88, 91].forEach((m, i) => this.osc('sine', 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 1.4, 0.07, { delay: 1 + i * 0.22 }));
+  },
+  startHum() {
+    const c = this.ctx;
+    this.humG = c.createGain(); this.humG.gain.value = 0.012; this.humG.connect(this.sfxG);
+    for (const f of [100, 120, 240]) { const o = c.createOscillator(); o.frequency.value = f; o.connect(this.humG); o.start(); }
+    setInterval(() => { if (G.mode === 'play' && Math.random() < 0.35) this.osc('sine', rand(1200, 1700), rand(700, 900), 0.09, 0.03); }, 1400);
+  },
+  setHum(on) { if (this.humG) this.humG.gain.value = on ? 0.012 : 0; },
+  mnote(type, f, dur, vol, t) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.musG); o.start(t); o.stop(t + dur + 0.05);
+  },
+  startMusic() {
+    const c = this.ctx, beat = 60 / 94;
+    const prog = [[48, [64, 67, 71, 74]], [45, [64, 67, 69, 72]], [50, [65, 69, 72, 76]], [43, [65, 67, 71, 74]]];
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    let step = 0, next = c.currentTime + 0.3;
+    this.musT = setInterval(() => {
+      if (next < c.currentTime - 0.1) next = c.currentTime + 0.05;
+      while (next < c.currentTime + 0.35) {
+        const bar = Math.floor(step / 8) % 4, s = step % 8, [bass, ch] = prog[bar];
+        if (s === 0 || s === 3 || s === 4 || s === 7) this.mnote('triangle', mtof(bass + (s >= 4 ? 7 : 0)), beat * 0.5, 0.2, next);
+        if (s === 0 || s === 3 || s === 5) for (const m of ch) this.mnote('sine', mtof(m), beat * 0.4, 0.035, next);
+        if (Math.random() < 0.16) this.mnote('triangle', mtof(pick([76, 79, 81, 83, 84, 86])), beat * 0.5, 0.05, next);
+        const s2 = c.createBufferSource(); s2.buffer = this.nb;
+        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000;
+        const g = c.createGain(); g.gain.setValueAtTime(s % 2 ? 0.02 : 0.035, next); g.gain.exponentialRampToValueAtTime(0.0001, next + 0.05);
+        s2.connect(hp); hp.connect(g); g.connect(this.musG); s2.start(next, Math.random()); s2.stop(next + 0.06);
+        next += beat / 2; step++;
+      }
+    }, 100);
+  },
+};
+
+// ============================================================ renderer & scene
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(S.set.fov, innerWidth / innerHeight, 0.02, 180);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9aa4bc, 0.95);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.3);
+sun.position.set(4, 10, 6);
+scene.add(sun);
+window.addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// ============================================================ materials & helpers
+const MATS = new Map();
+function M(color, o = {}) {
+  const key = color + '|' + (o.r ?? '') + '|' + (o.m ?? '') + '|' + (o.e ?? '') + '|' + (o.ds ? 1 : 0) + '|' + (o.t ?? '') + '|' + (o.flat === false ? 0 : 1) + '|' + (o.ei ?? '');
+  let m = MATS.get(key);
+  if (m) return m;
+  m = new THREE.MeshStandardMaterial({
+    color, roughness: o.r ?? 0.7, metalness: o.m ?? 0, flatShading: o.flat !== false,
+    emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 1, side: o.ds ? THREE.DoubleSide : THREE.FrontSide,
+    transparent: o.t !== undefined, opacity: o.t ?? 1,
+  });
+  MATS.set(key, m);
+  return m;
+}
+const BM = (color, o = {}) => new THREE.MeshBasicMaterial({ color, transparent: o.t !== undefined, opacity: o.t ?? 1, side: o.ds ? THREE.DoubleSide : THREE.FrontSide, depthWrite: o.dw ?? true });
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  if (parent) parent.add(m);
+  return m;
+}
+const GEO = {};
+const geo = (key, make) => GEO[key] || (GEO[key] = make());
+const BOX = (w, h, d) => geo('b' + w + '_' + h + '_' + d, () => new THREE.BoxGeometry(w, h, d));
+const CYL = (a, b, h, s = 8) => geo('c' + a + '_' + b + '_' + h + '_' + s, () => new THREE.CylinderGeometry(a, b, h, s));
+const ICO = (r, d = 0) => geo('i' + r + '_' + d, () => new THREE.IcosahedronGeometry(r, d));
+const SPH = (r, w = 10, h = 7) => geo('s' + r + '_' + w + '_' + h, () => new THREE.SphereGeometry(r, w, h));
+
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  return t;
+}
+function shade(hex, f) {
+  const c = new THREE.Color(hex);
+  c.offsetHSL(0, 0, f);
+  return '#' + c.getHexString();
+}
+const checkerTex = (a, b, rx, ry) => canvasTex(128, 128, (g, w) => {
+  const s = w / 2;
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? b : a; g.fillRect(i * s, j * s, s, s); }
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 3;
+  for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, w); g.stroke(); g.beginPath(); g.moveTo(0, i * s); g.lineTo(w, i * s); g.stroke(); }
+}, rx, ry);
+const tileTex = (col, n, rx, ry) => canvasTex(256, 256, (g, w) => {
+  const s = w / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = shade(col, rand(-0.035, 0.035)); g.fillRect(i * s, j * s, s, s); }
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3;
+  for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, w); g.stroke(); g.beginPath(); g.moveTo(0, i * s); g.lineTo(w, i * s); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.12)';
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.fillRect(i * s + 4, j * s + 4, s * 0.35, 3);
+}, rx, ry);
+const grassTex = (a, b, rx, ry) => canvasTex(128, 128, (g, w) => {
+  g.fillStyle = a; g.fillRect(0, 0, w, w);
+  for (let i = 0; i < 500; i++) { g.fillStyle = Math.random() < 0.5 ? b : shade(a, -0.06); g.fillRect(Math.random() * w, Math.random() * w, 2, 5); }
+}, rx, ry);
+function textPlane(text, color, w, h, font = '900 64px Unbounded, sans-serif', rot = 0) {
+  const t = canvasTex(512, 128, (g) => {
+    g.translate(256, 64); g.rotate(rot);
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 64; while (g.measureText(text).width > 480 && size > 18) { size -= 4; g.font = font.replace(/\d+px/, size + 'px'); }
+    g.fillStyle = color; g.fillText(text, 0, 0);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+}
+
+// ============================================================ toilets
+const BOWL_PTS = [[0.15, 0.28], [0.24, 0.37], [0.27, 0.45], [0.255, 0.485], [0.2, 0.46], [0.15, 0.38], [0.08, 0.315], [0.0, 0.305]];
+const bowlGeo = () => geo('bowl', () => new THREE.LatheGeometry(BOWL_PTS.map(([r, y]) => new THREE.Vector2(r, y)), 12));
+function buildToilet(kind, loc, scale = 1) {
+  const g = new THREE.Group();
+  const gold = kind === 'gold', space = kind === 'space';
+  const pc = loc.porc;
+  const porc = M(pc, { r: gold ? 0.2 : space ? 0.3 : 0.14, m: gold ? 1 : space ? 0.6 : 0, e: gold ? 0x2a1a00 : 0 });
+  const porcD = M(pc, { r: gold ? 0.2 : space ? 0.3 : 0.14, m: gold ? 1 : space ? 0.6 : 0, e: gold ? 0x2a1a00 : 0, ds: true });
+  const seatM = M(loc.seat, { r: 0.35, m: gold ? 0.2 : 0 });
+  const chrome = M(0xdde4ee, { r: 0.15, m: 1 });
+  if (kind === 'squat') {
+    mesh(BOX(0.64, 0.08, 0.86), porc, 0, 0.04, 0, g);
+    const hole = mesh(CYL(0.1, 0.1, 0.02, 10), M(0x101318), 0, 0.075, -0.1, g); hole.scale.z = 1.6;
+    mesh(BOX(0.13, 0.025, 0.28), porc, -0.18, 0.09, 0.16, g);
+    mesh(BOX(0.13, 0.025, 0.28), porc, 0.18, 0.09, 0.16, g);
+    mesh(BOX(0.42, 0.26, 0.18), M(0x2b6e3a, { r: 0.5 }), 0, 1.95, -0.36, g);
+    mesh(CYL(0.025, 0.025, 1.9, 6), chrome, 0, 0.98, -0.4, g);
+    mesh(CYL(0.006, 0.006, 0.6, 4), chrome, 0.15, 1.55, -0.3, g);
+    mesh(SPH(0.03, 6, 4), M(0x222222), 0.15, 1.24, -0.3, g);
+  } else {
+    const ped = mesh(CYL(0.15, 0.2, 0.3, 9), porc, 0, 0.15, 0.0, g); ped.scale.z = 1.25;
+    const bowl = mesh(bowlGeo(), porcD, 0, 0, 0.05, g); bowl.scale.z = 1.2;
+    const water = mesh(geo('water', () => new THREE.CircleGeometry(0.1, 10)), M(gold ? 0x8fe3ff : 0x7fc6e8, { r: 0.05, m: 0.1, t: 0.85 }), 0, 0.325, 0.05, g);
+    water.rotation.x = -Math.PI / 2; water.scale.y = 1.2;
+    const seat = mesh(geo('seat', () => new THREE.TorusGeometry(0.222, 0.03, 5, 16)), seatM, 0, 0.5, 0.05, g);
+    seat.rotation.x = Math.PI / 2; seat.scale.y = 1.2;
+    const lid = mesh(CYL(0.21, 0.21, 0.02, 14), seatM, 0, 0.76, -0.215, g);
+    lid.rotation.x = Math.PI / 2 - 0.12; lid.scale.z = 1.12;
+    mesh(BOX(0.5, 0.38, 0.2), porc, 0, 0.74, -0.34, g);
+    mesh(BOX(0.54, 0.05, 0.24), porc, 0, 0.955, -0.34, g);
+    mesh(CYL(0.035, 0.035, 0.02, 10), chrome, 0, 0.985, -0.34, g);
+    mesh(BOX(0.12, 0.2, 0.12), porc, 0, 0.5, -0.24, g);
+    if (space) {
+      const ring = mesh(geo('ring', () => new THREE.TorusGeometry(0.27, 0.025, 5, 14)), M(0xff6a00, { r: 0.4 }), 0, 0.74, -0.34, g);
+      ring.scale.set(1, 0.7, 0.45);
+      const hose = mesh(CYL(0.04, 0.04, 0.7, 8), M(0x5a6a85, { r: 0.5, m: 0.5 }), 0.32, 0.6, -0.2, g);
+      hose.rotation.z = 0.5;
+      mesh(BOX(0.06, 0.12, 0.02), M(0x00ff9d, { e: 0x00ff9d }), -0.15, 0.82, -0.235, g);
+    }
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+
+// stain placement in toilet-local space -> {p, n, s, z}
+function stainSpot(kind, k, rnd) {
+  const r = rnd;
+  const up = [0, 1, 0];
+  if (kind === 'squat') {
+    if (k === 'pee' || r() < 0.3) { const a = (r() - 0.5) * 2.4, d = 0.5 + r() * 0.3; return { p: [Math.sin(a) * d, 0.012, 0.1 + Math.cos(a) * d], n: up }; }
+    let x = (r() - 0.5) * 0.5, z = (r() - 0.5) * 0.7;
+    if (Math.abs(x) < 0.11 && z < 0.05) x = x < 0 ? -0.14 : 0.14;
+    return { p: [x, 0.085, z], n: up };
+  }
+  const zone = k === 'turd' ? 'water' : k === 'pee' ? (r() < 0.75 ? 'floor' : 'seat') : k === 'gum' ? (r() < 0.6 ? 'seat' : 'bowl') : k === 'mold' ? (r() < 0.6 ? 'bowl' : 'tank') : (() => { const q = r(); return q < 0.62 ? 'bowl' : q < 0.8 ? 'seat' : q < 0.92 ? 'floor' : 'tank'; })();
+  if (zone === 'water') return { p: [(r() - 0.5) * 0.05, 0.33, 0.05 + (r() - 0.5) * 0.05], n: up };
+  if (zone === 'seat') { const a = r() * TAU; return { p: [0.222 * Math.cos(a), 0.528, 0.05 + 0.222 * 1.2 * Math.sin(a)], n: up }; }
+  if (zone === 'floor') { const a = (r() - 0.5) * 2.4, d = 0.45 + r() * 0.35; return { p: [Math.sin(a) * d, 0.012, 0.05 + Math.cos(a) * d], n: up }; }
+  if (zone === 'tank') return { p: [(r() - 0.5) * 0.36, 0.6 + r() * 0.25, -0.235], n: [0, 0, 1] };
+  // bowl: interpolate inner profile
+  const prof = [[0.19, 0.445], [0.15, 0.38], [0.095, 0.322]];
+  const t = r() * 2, i = Math.min(1, Math.floor(t)), f = t - i;
+  const rr = lerp(prof[i][0], prof[i + 1][0], f), yy = lerp(prof[i][1], prof[i + 1][1], f);
+  const a = r() * TAU, c = Math.cos(a), s = Math.sin(a);
+  const n = new THREE.Vector3(-c * 0.75, 0.65, -s * 0.75).normalize();
+  return { p: [rr * c, yy, 0.05 + rr * s * 1.2], n: [n.x, n.y, n.z] };
+}
+
+// ============================================================ stain meshes
+const UPV = new THREE.Vector3(0, 1, 0);
+function buildStain(st) {
+  const d = STAIN[st.k];
+  const mat = M(d.col, { r: d.metal ? 0.25 : 0.5, m: d.metal ? 1 : 0, e: d.glow || 0, t: st.k === 'pee' ? 0.82 : undefined });
+  let m;
+  if (st.k === 'turd') {
+    m = new THREE.Group();
+    [[1, 0], [0.72, 0.62], [0.45, 1.08]].forEach(([sc, y]) => { const b = mesh(ICO(1, 0), mat, 0, y, 0, m); b.scale.set(sc, sc * 0.7, sc); b.rotation.y = y * 3; });
+  } else if (d.flat) m = new THREE.Mesh(geo('puddle', () => new THREE.CylinderGeometry(1, 1, 0.015, 9)), mat);
+  else m = new THREE.Mesh(ICO(1, 0), mat);
+  m.position.set(st.p[0], st.p[1], st.p[2]);
+  const n = new THREE.Vector3(st.n[0], st.n[1], st.n[2]);
+  m.quaternion.setFromUnitVectors(UPV, n);
+  m.rotateY(((st.id * 2.399) % 1) * TAU);
+  if (st.k === 'turd') m.userData.base = new THREE.Vector3(st.s, st.s, st.s);
+  else if (d.flat) m.userData.base = new THREE.Vector3(st.s, 1, st.s);
+  else m.userData.base = new THREE.Vector3(st.s, st.s * 0.5, st.s);
+  m.scale.copy(m.userData.base);
+  return m;
+}
+
+// ============================================================ forks
+function buildFork(idx) {
+  const f = FORKS[idx];
+  const g = new THREE.Group();
+  const em = f.golden ? 0x5a3c00 : 0;
+  const metal = M(f.color, { r: f.metal > 0.5 ? 0.2 : 0.45, m: f.metal, e: em });
+  const hm = M(f.handle, { r: 0.35, m: f.handle === f.color ? f.metal : 0.15, e: em });
+  const L = f.len;
+  if (f.id === 'pitch') {
+    const h = mesh(CYL(0.014, 0.016, 0.95, 6), hm, 0, 0, -0.32, g); h.rotation.x = Math.PI / 2;
+    mesh(BOX(0.17, 0.02, 0.025), metal, 0, 0, -0.8, g);
+    for (const x of [-0.075, 0, 0.075]) { const p = mesh(BOX(0.012, 0.012, 0.24), metal, x, 0.01, -0.93, g); p.rotation.x = 0.08; }
+    g.userData.tip = -1.05;
+    return g;
+  }
+  mesh(BOX(0.026, 0.012, 0.2 * L), hm, 0, 0, -0.02 * L, g);
+  mesh(BOX(0.018, 0.009, 0.06 * L), metal, 0, 0.002, -0.15 * L, g);
+  const n = f.prongs, w = f.id === 'trident' ? 0.075 : n === 2 ? 0.028 : 0.044;
+  mesh(BOX(w, 0.009, 0.03), metal, 0, 0.004, -0.195 * L, g);
+  for (let i = 0; i < n; i++) {
+    const x = n === 1 ? 0 : -w / 2 + 0.004 + (i * (w - 0.008)) / (n - 1);
+    const len = f.id === 'trident' ? 0.13 : 0.085;
+    mesh(BOX(0.006, 0.006, len), metal, x, 0.006, -0.195 * L - 0.012 - len / 2, g);
+    if (f.barbs) { const b = mesh(geo('barb', () => new THREE.ConeGeometry(0.012, 0.03, 4)), metal, x, 0.006, -0.195 * L - 0.02 - len, g); b.rotation.x = -Math.PI / 2; }
+  }
+  if (f.id === 'swiss') { mesh(BOX(0.03, 0.016, 0.06), M(0xffffff), 0, 0.006, 0.0, g); }
+  if (f.golden) { const gem = mesh(ICO(0.012, 0), M(0xff2e88, { r: 0.1, m: 0.3, e: 0x550022 }), 0, 0.01, 0.04, g); gem.scale.y = 0.6; }
+  g.userData.tip = -0.195 * L - 0.12;
+  return g;
+}
+function forkSVG(f, big) {
+  const c = '#' + f.color.toString(16).padStart(6, '0'), h = '#' + f.handle.toString(16).padStart(6, '0');
+  const n = f.prongs, pr = [];
+  const w = f.id === 'trident' || f.id === 'pitch' ? 22 : n === 2 ? 8 : 16;
+  for (let i = 0; i < n; i++) { const x = 22 - w / 2 + (n === 1 ? w / 2 : (i * w) / (n - 1)) - 1.5; pr.push(`<rect x="${x}" y="2" width="3" height="${f.id === 'trident' ? 26 : 20}" rx="1.5" fill="${c}"/>`); }
+  const handleLen = f.id === 'pitch' ? 90 : 46 + (f.len - 1) * 30;
+  return `<svg viewBox="0 0 44 ${big ? 230 : 110}" ${big ? '' : 'preserveAspectRatio="xMidYMin meet"'}><g>${pr.join('')}<path d="M${22 - w / 2 - 1.5} 20h${w + 3}v3c0 5-3 8-6 9v4h-${w > 8 ? w - 9 : 3}v-4c-3-1-${w > 8 ? 6 : 3}-4-${w > 8 ? 6 : 3}-9z" fill="${c}"/><rect x="19" y="34" width="6" height="${Math.min(70, handleLen)}" rx="3" fill="${h}"/></g></svg>`;
+}
+
+// ============================================================ hats
+function buildHat(id) {
+  const g = new THREE.Group();
+  if (id === 'roll') {
+    mesh(CYL(0.12, 0.12, 0.2, 12), M(0xffffff, { r: 0.9 }), 0, 0.08, 0, g);
+    mesh(CYL(0.045, 0.045, 0.205, 8), M(0x9b7a52), 0, 0.08, 0, g);
+    const tail = mesh(BOX(0.1, 0.25, 0.005), M(0xffffff, { r: 0.9 }), 0.0, -0.02, 0.122, g); tail.rotation.x = 0.15;
+  } else if (id === 'plunger') {
+    mesh(geo('cup', () => new THREE.SphereGeometry(0.17, 10, 5, 0, TAU, 0, Math.PI / 2)), M(0xd81e2c, { r: 0.4 }), 0, -0.04, 0, g);
+    mesh(CYL(0.022, 0.022, 0.55, 6), M(0x9b6a3c), 0, 0.36, 0, g);
+  } else if (id === 'cap') {
+    mesh(geo('capd', () => new THREE.SphereGeometry(0.21, 10, 5, 0, TAU, 0, Math.PI / 2)), M(0x1f5fd1), 0, -0.04, 0, g);
+    mesh(BOX(0.26, 0.02, 0.16), M(0x1f5fd1), 0, -0.03, 0.2, g);
+    mesh(BOX(0.1, 0.06, 0.01), M(0xffc928), 0, 0.06, 0.2, g);
+  } else if (id === 'bucket') {
+    mesh(CYL(0.16, 0.22, 0.28, 10), M(0x9aa4b0, { r: 0.3, m: 0.8 }), 0, 0.08, 0, g);
+    const hd = mesh(geo('bh', () => new THREE.TorusGeometry(0.2, 0.008, 4, 12, Math.PI)), M(0x555555), 0, 0.0, 0, g); hd.rotation.y = Math.PI / 2;
+  } else if (id === 'party') {
+    mesh(geo('cone', () => new THREE.ConeGeometry(0.12, 0.36, 8)), M(0xff2e88), 0, 0.14, 0, g);
+    mesh(SPH(0.04, 6, 4), M(0xffc928), 0, 0.34, 0, g);
+  } else if (id === 'duck') {
+    const b = mesh(SPH(0.12, 8, 6), M(0xffd400, { r: 0.3 }), 0, 0.06, 0, g); b.scale.set(1, 0.8, 1.3);
+    mesh(SPH(0.075, 8, 6), M(0xffd400, { r: 0.3 }), 0, 0.17, 0.08, g);
+    mesh(BOX(0.06, 0.02, 0.06), M(0xff7a00), 0, 0.16, 0.16, g);
+    mesh(SPH(0.012, 4, 3), M(0x111111), 0.04, 0.2, 0.13, g); mesh(SPH(0.012, 4, 3), M(0x111111), -0.04, 0.2, 0.13, g);
+  } else if (id === 'crown') {
+    mesh(geo('crownr', () => new THREE.CylinderGeometry(0.17, 0.17, 0.1, 10, 1, true)), M(0xf6fbff, { r: 0.12, ds: true }), 0, 0.03, 0, g);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; const s = mesh(geo('cone2', () => new THREE.ConeGeometry(0.035, 0.1, 4)), M(0xf6fbff, { r: 0.12 }), Math.cos(a) * 0.16, 0.12, Math.sin(a) * 0.16, g); mesh(ICO(0.02, 0), M(0xffc928, { m: 1, r: 0.2 }), s.position.x * 1.05, 0.04, s.position.z * 1.05, g); }
+  } else if (id === 'halo') {
+    const h = mesh(geo('halo', () => new THREE.TorusGeometry(0.17, 0.022, 6, 18)), M(0xffd54a, { e: 0xffb300, r: 0.3, m: 1 }), 0, 0.28, 0, g);
+    h.rotation.x = Math.PI / 2;
+  }
+  return g;
+}
+
+// ============================================================ avatars
+function buildAvatar(o) {
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  const shirt = M(o.shirt), pants = M(o.pants), skin = M(o.skin, { r: 0.6 }), glove = M(o.glove, { r: 0.35 });
+  const torso = mesh(CYL(0.23, 0.27, 0.62, 8), shirt, 0, 1.05, 0, body);
+  if (o.player) { mesh(BOX(0.34, 0.3, 0.06), pants, 0, 1.02, 0.22, body); mesh(BOX(0.05, 0.3, 0.05), pants, 0.12, 1.25, 0.2, body); mesh(BOX(0.05, 0.3, 0.05), pants, -0.12, 1.25, 0.2, body); }
+  const head = mesh(ICO(0.2, 1), skin, 0, 1.57, 0, body);
+  const pupils = [];
+  for (const sx of [-1, 1]) {
+    mesh(SPH(o.player ? 0.065 : 0.055, 8, 6), M(0xffffff, { r: 0.3 }), sx * 0.08, 1.62, 0.16, body);
+    const p = mesh(SPH(0.03, 6, 4), M(0x111111), sx * 0.08, 1.62, 0.215, body);
+    pupils.push(p);
+  }
+  mesh(SPH(0.04, 6, 4), skin, 0, 1.55, 0.2, body);
+  if (o.hair !== undefined && o.hair >= 0) {
+    const hc = M([0x2b1a0e, 0xd9a441, 0x111111, 0xb8b8b8, 0xc2410c][o.hair % 5]);
+    if (o.hair % 3 === 0) { const h = mesh(geo('hair', () => new THREE.SphereGeometry(0.21, 9, 5, 0, TAU, 0, Math.PI / 2.2)), hc, 0, 1.6, -0.01, body); h.rotation.x = -0.25; }
+    else if (o.hair % 3 === 1) mesh(BOX(0.36, 0.1, 0.3), hc, 0, 1.75, -0.04, body);
+  }
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.position.set(-0.11, 0.74, 0); legR.position.set(0.11, 0.74, 0);
+  for (const L of [legL, legR]) { mesh(BOX(0.15, 0.68, 0.17), pants, 0, -0.34, 0, L); mesh(BOX(0.16, 0.08, 0.26), M(0x1a1a22), 0, -0.68, 0.04, L); body.add(L); }
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.position.set(-0.3, 1.3, 0); armR.position.set(0.3, 1.3, 0);
+  for (const A of [armL, armR]) { mesh(BOX(0.1, 0.52, 0.11), shirt, 0, -0.26, 0, A); mesh(SPH(0.075, 7, 5), glove, 0, -0.55, 0, A); body.add(A); }
+  const hatSlot = new THREE.Group(); hatSlot.position.set(0, 1.74, 0); body.add(hatSlot);
+  const forkSlot = new THREE.Group(); forkSlot.position.set(0, -0.56, 0.02); forkSlot.rotation.x = -Math.PI / 2; forkSlot.scale.setScalar(1.7); armR.add(forkSlot);
+  const shadow = mesh(geo('shadow', () => new THREE.CircleGeometry(0.34, 12)), BM(0x000000, { t: 0.25, dw: false }), 0, 0.015, 0, g);
+  shadow.rotation.x = -Math.PI / 2;
+  return { g, body, torso, head, legL, legR, armL, armR, hatSlot, forkSlot, pupils, hat: null, fork: -1 };
+}
+function setAvatarHat(av, id) {
+  if (av.hatId === id) return;
+  av.hatId = id;
+  av.hatSlot.clear();
+  if (id && id !== 'none') av.hatSlot.add(buildHat(id));
+}
+function setAvatarFork(av, idx) {
+  if (av.fork === idx) return;
+  av.fork = idx;
+  av.forkSlot.clear();
+  if (idx >= 0) av.forkSlot.add(buildFork(idx));
+}
+function poseAvatar(av, a, t, dt) {
+  // a: {move 0..1, sit, scrub, shake, wave}
+  const sw = Math.sin(t * 9) * 0.65 * a.move;
+  if (a.sit) {
+    av.legL.rotation.x = av.legR.rotation.x = -1.45;
+    av.body.position.y = -0.3 + (a.shake ? Math.sin(t * 40) * 0.012 : 0);
+    av.armL.rotation.x = -0.5; av.armR.rotation.x = -0.5;
+    av.armL.rotation.z = 0.2; av.armR.rotation.z = -0.2;
+    av.body.rotation.x = a.shake ? 0.15 : 0.05;
+  } else {
+    av.body.position.y = Math.abs(Math.sin(t * 9)) * 0.05 * a.move;
+    av.body.rotation.x = 0;
+    av.legL.rotation.x = sw; av.legR.rotation.x = -sw;
+    av.armL.rotation.x = -sw * 0.8; av.armL.rotation.z = 0.08;
+    if (a.scrub) { av.armR.rotation.x = -1.35 + Math.sin(t * 34) * 0.35; av.armR.rotation.z = -0.1; }
+    else if (a.wave) { av.armR.rotation.x = -2.8; av.armR.rotation.z = -0.3 + Math.sin(t * 12) * 0.4; }
+    else { av.armR.rotation.x = sw * 0.8; av.armR.rotation.z = -0.08; }
+  }
+  for (const p of av.pupils) { p.position.x = p.userData.x ?? (p.userData.x = p.position.x); p.position.x = p.userData.x + Math.sin(t * 3 + p.userData.x * 50) * 0.012; }
+}
+
+// ============================================================ fork-bot (robot vacuum)
+function buildBot(color) {
+  const g = new THREE.Group();
+  mesh(CYL(0.22, 0.24, 0.1, 12), M(0x2a2f3a, { r: 0.35, m: 0.4 }), 0, 0.07, 0, g);
+  const top = mesh(CYL(0.2, 0.2, 0.02, 12), M(new THREE.Color(color).getHex(), { r: 0.3 }), 0, 0.13, 0, g);
+  top.scale.set(0.7, 1, 0.7);
+  mesh(BOX(0.03, 0.02, 0.01), M(0x00ffa0, { e: 0x00ffa0 }), -0.06, 0.12, 0.215, g);
+  mesh(BOX(0.03, 0.02, 0.01), M(0x00ffa0, { e: 0x00ffa0 }), 0.06, 0.12, 0.215, g);
+  const arm = new THREE.Group(); arm.position.set(0, 0.14, 0.1); g.add(arm);
+  mesh(BOX(0.025, 0.025, 0.3), M(0x9aa4b0, { m: 0.8, r: 0.3 }), 0, 0, -0.15 + 0.15, arm).position.z = 0.15;
+  const f = buildFork(0); f.scale.setScalar(1.2); f.rotation.y = Math.PI; f.position.z = 0.3; arm.add(f);
+  arm.rotation.x = -0.5;
+  const shadow = mesh(geo('shadow', () => new THREE.CircleGeometry(0.34, 12)), BM(0x000000, { t: 0.25, dw: false }), 0, 0.012, 0, g);
+  shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(0.75);
+  g.userData.arm = arm;
+  return g;
+}
+function buildRoll() {
+  const g = new THREE.Group();
+  const r = mesh(CYL(0.06, 0.06, 0.11, 10), M(0xffffff, { r: 0.9 }), 0, 0, 0, g);
+  mesh(CYL(0.022, 0.022, 0.112, 6), M(0x9b7a52), 0, 0, 0, g);
+  r.rotation.z = 0;
+  return g;
+}
+
+// ============================================================ particles
+class Particles {
+  constructor(max, transparent, geom) {
+    this.max = max; this.i = 0;
+    this.mat = new THREE.MeshBasicMaterial({ transparent: !!transparent, opacity: transparent ? 0.28 : 1, depthWrite: !transparent });
+    this.mesh = new THREE.InstancedMesh(geom || BOX(1, 1, 1), this.mat, max);
+    this.mesh.frustumCulled = false;
+    this.a = new Float32Array(max * 12); // px py pz vx vy vz life maxLife size grav drag spin
+    const c = new THREE.Color(1, 1, 1), m = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let k = 0; k < max; k++) { this.mesh.setColorAt(k, c); this.mesh.setMatrixAt(k, m); }
+    this.dummy = new THREE.Object3D();
+    this.col = new THREE.Color();
+    scene.add(this.mesh);
+  }
+  spawn(x, y, z, vx, vy, vz, color, size, life, grav = -9, drag = 0.985) {
+    const k = this.i; this.i = (this.i + 1) % this.max;
+    const a = this.a, o = k * 12;
+    a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = vx; a[o + 4] = vy; a[o + 5] = vz;
+    a[o + 6] = life; a[o + 7] = life; a[o + 8] = size; a[o + 9] = grav; a[o + 10] = drag; a[o + 11] = rand(-8, 8);
+    this.mesh.setColorAt(k, this.col.set(color));
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+  update(dt) {
+    const a = this.a, d = this.dummy;
+    for (let k = 0; k < this.max; k++) {
+      const o = k * 12;
+      if (a[o + 6] <= 0) { if (a[o + 7] > 0) { a[o + 7] = 0; d.scale.setScalar(0); d.updateMatrix(); this.mesh.setMatrixAt(k, d.matrix); } continue; }
+      a[o + 6] -= dt;
+      a[o + 4] += a[o + 9] * dt;
+      const dr = Math.pow(a[o + 10], dt * 60);
+      a[o + 3] *= dr; a[o + 4] *= dr; a[o + 5] *= dr;
+      a[o] += a[o + 3] * dt; a[o + 1] += a[o + 4] * dt; a[o + 2] += a[o + 5] * dt;
+      if (a[o + 1] < 0.01) { a[o + 1] = 0.01; a[o + 4] *= -0.35; a[o + 3] *= 0.7; a[o + 5] *= 0.7; }
+      const f = a[o + 6] / a[o + 7];
+      const s = a[o + 8] * (a[o + 9] > 0 ? 0.5 + (1 - f) : Math.min(1, f * 2.5));
+      d.position.set(a[o], a[o + 1], a[o + 2]);
+      d.rotation.set(a[o + 11] * (1 - f), a[o + 11] * 0.7 * (1 - f), 0);
+      d.scale.setScalar(Math.max(0.0001, s));
+      d.updateMatrix();
+      this.mesh.setMatrixAt(k, d.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+const PFX = new Particles(900, false);
+const CLOUD = new Particles(220, true, ICO(1, 0));
+function burst(p, color, n, sp = 2.5, size = 0.035, life = 0.7, up = 1.5) {
+  for (let i = 0; i < n; i++) PFX.spawn(p.x, p.y, p.z, rand(-sp, sp), rand(0, sp) + up, rand(-sp, sp), color, size * rand(0.6, 1.3), life * rand(0.6, 1.2));
+}
+function sparkle(p, n = 18, color = 0xffffff) {
+  for (let i = 0; i < n; i++) PFX.spawn(p.x + rand(-0.3, 0.3), p.y + rand(0, 0.5), p.z + rand(-0.3, 0.3), rand(-0.6, 0.6), rand(0.8, 2.6), rand(-0.6, 0.6), i % 3 ? color : 0xffe066, rand(0.02, 0.05), rand(0.6, 1.2), -1.5, 0.97);
+}
+function stinkPuff(p, big) {
+  CLOUD.spawn(p.x + rand(-0.2, 0.2), p.y + rand(0, 0.2), p.z + rand(-0.2, 0.2), rand(-0.15, 0.15), rand(0.25, 0.6), rand(-0.15, 0.15), pick([0x7cc22a, 0x9be04a, 0x5f9e1c]), big ? rand(0.1, 0.18) : rand(0.04, 0.08), rand(1.4, 2.4), 0.05, 0.99);
+}
+
+// ============================================================ DOM labels, popups, markers
+const LAB_EL = $('#labels');
+const _lp = new THREE.Vector3();
+function makeLabel(cls, name) {
+  const d = document.createElement('div');
+  d.className = 'lab ' + (cls || '');
+  const bub = document.createElement('span'); bub.className = 'bub'; bub.hidden = true;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name || '';
+  d.append(bub, nm);
+  LAB_EL.appendChild(d);
+  return { d, nm, bub, bubT: 0 };
+}
+function labelSay(l, text, sec = 3.5) { l.bub.textContent = text; l.bub.hidden = false; l.bubT = sec; }
+function placeLabel(l, pos, maxD, dt) {
+  if (l.bubT > 0) { l.bubT -= dt; if (l.bubT <= 0) l.bub.hidden = true; }
+  _lp.copy(pos);
+  const dist = camera.position.distanceTo(_lp);
+  _lp.project(camera);
+  if (_lp.z > 1 || dist > maxD || Math.abs(_lp.x) > 1.2 || Math.abs(_lp.y) > 1.2) { if (l.vis !== false) { l.d.style.display = 'none'; l.vis = false; } return; }
+  if (l.vis !== true) { l.d.style.display = ''; l.vis = true; }
+  const x = (_lp.x * 0.5 + 0.5) * innerWidth, y = (-_lp.y * 0.5 + 0.5) * innerHeight;
+  const sc = clamp(6 / dist, 0.55, 1.1);
+  l.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+}
+function removeLabel(l) { l && l.d.remove(); }
+const POPS = [];
+function popup(text, pos, cls = '', life = 1.1) {
+  if (POPS.length > 40) { const o = POPS.shift(); o.d.remove(); }
+  const d = document.createElement('div');
+  d.className = 'pop ' + cls; d.textContent = text;
+  LAB_EL.appendChild(d);
+  POPS.push({ d, p: pos.clone(), t: 0, life, vx: rand(-0.3, 0.3) });
+}
+function updatePops(dt) {
+  for (let i = POPS.length - 1; i >= 0; i--) {
+    const o = POPS[i];
+    o.t += dt; o.p.y += dt * 0.9; o.p.x += o.vx * dt;
+    if (o.t >= o.life) { o.d.remove(); POPS.splice(i, 1); continue; }
+    _lp.copy(o.p).project(camera);
+    if (_lp.z > 1) { o.d.style.opacity = 0; continue; }
+    const x = (_lp.x * 0.5 + 0.5) * innerWidth, y = (-_lp.y * 0.5 + 0.5) * innerHeight;
+    const k = o.t / o.life, sc = o.t < 0.12 ? 0.6 + o.t * 4 : 1;
+    o.d.style.opacity = (1 - k * k).toFixed(2);
+    o.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`;
+  }
+}
+
+// ============================================================ room builder
+let _mirMat = null;
+function MIRROR_MAT() {
+  if (_mirMat) return _mirMat;
+  const t = canvasTex(128, 160, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#e9f6ff'); gr.addColorStop(1, '#8fb6d9');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.65)';
+    g.beginPath(); g.moveTo(w * 0.15, h); g.lineTo(w * 0.45, h); g.lineTo(w * 0.95, h * 0.2); g.lineTo(w * 0.75, h * 0.2); g.fill();
+    g.strokeStyle = '#c9d3e0'; g.lineWidth = 8; g.strokeRect(0, 0, w, h);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return (_mirMat = new THREE.MeshBasicMaterial({ map: t }));
+}
+function layoutRoom(loc) {
+  const sp = 1.7;
+  const W = Math.max(9, loc.back * sp + 4.8);
+  const D = loc.side * sp + 5;
+  const T = [];
+  let id = 0;
+  for (let i = 0; i < loc.side; i++) {
+    const z = -D / 2 + 2.0 + i * sp;
+    T.push({ id: id++, x: -W / 2 + 0.55, z, rot: Math.PI / 2 });
+    T.push({ id: id++, x: W / 2 - 0.55, z, rot: -Math.PI / 2 });
+  }
+  for (let j = 0; j < loc.back; j++) T.push({ id: id++, x: (j - (loc.back - 1) / 2) * sp, z: -D / 2 + 0.55, rot: 0 });
+  for (const t of T) { t.kind = loc.kind; t.scale = 1; }
+  return { W, D, toilets: T, door: { x: 0, z: D / 2 - 0.5 } };
+}
+function toiletFwd(t) { return [Math.sin(t.rot), Math.cos(t.rot)]; }
+function aabbRot(cx, cz, rot, x0, x1, z0, z1) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  let a = Infinity, b = -Infinity, e = Infinity, f = -Infinity;
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    const wx = cx + x * c + z * s, wz = cz - x * s + z * c;
+    a = Math.min(a, wx); b = Math.max(b, wx); e = Math.min(e, wz); f = Math.max(f, wz);
+  }
+  return { x0: a, x1: b, z0: e, z1: f };
+}
+function buildRoom(loc, lay) {
+  const grp = new THREE.Group();
+  const col = [];
+  const anim = [];
+  const { W, D } = lay;
+  const H = 3.2;
+  const outdoor = !!loc.outdoor;
+  // floor
+  const fw = outdoor ? W + 40 : W, fd = outdoor ? D + 40 : D;
+  const ft = outdoor ? grassTex(loc.floor[0], loc.floor[1], fw / 2, fd / 2) : checkerTex(loc.floor[0], loc.floor[1], fw, fd);
+  const floor = mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshStandardMaterial({ map: ft, roughness: outdoor ? 0.95 : loc.dark ? 0.12 : 0.28, metalness: 0 }), 0, 0, 0, grp);
+  floor.rotation.x = -Math.PI / 2;
+  const partM = M(loc.part, { r: 0.45 });
+  if (!outdoor) {
+    const wt = loc.kind === 'space' ? canvasTex(256, 256, (g, w) => { g.fillStyle = loc.wall; g.fillRect(0, 0, w, w); g.strokeStyle = 'rgba(60,80,110,.35)'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, w - 12); g.fillStyle = 'rgba(60,80,110,.4)'; for (const [x, y] of [[20, 20], [w - 20, 20], [20, w - 20], [w - 20, w - 20]]) { g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); } }) : null;
+    const wallSeg = (len, x, z, ry) => {
+      const t = wt ? wt.clone() : tileTex(loc.wall, 8, len / 1.2, 2.1 / 1.2);
+      if (wt) { t.needsUpdate = true; t.repeat.set(len / 2, 1); }
+      const low = mesh(new THREE.PlaneGeometry(len, 2.1), new THREE.MeshStandardMaterial({ map: t, roughness: 0.3 }), x, 1.05, z, grp); low.rotation.y = ry;
+      const up = mesh(new THREE.PlaneGeometry(len, H - 2.1), M(new THREE.Color(loc.wallB).getHex(), { r: 0.8, flat: false }), x, 2.1 + (H - 2.1) / 2, z, grp); up.rotation.y = ry;
+      const trim = mesh(BOX(len, 0.08, 0.04), partM, x, 2.12, z, grp); trim.rotation.y = ry;
+    };
+    wallSeg(W, 0, -D / 2, 0);
+    wallSeg(W, 0, D / 2, Math.PI);
+    wallSeg(D, -W / 2, 0, Math.PI / 2);
+    wallSeg(D, W / 2, 0, -Math.PI / 2);
+    const ceil = mesh(new THREE.PlaneGeometry(W, D), M(new THREE.Color(loc.ceil).getHex(), { r: 0.9, flat: false, e: new THREE.Color(loc.ceil).multiplyScalar(0.45).getHex() }), 0, H, 0, grp);
+    ceil.rotation.x = Math.PI / 2;
+    // fluorescent fixtures
+    for (let z = -D / 2 + 1.8; z < D / 2 - 0.8; z += 3) {
+      for (const x of W > 10 ? [-W / 4, W / 4] : [0]) {
+        mesh(BOX(0.3, 0.06, 1.5), M(0x9aa4b0, { r: 0.4, m: 0.5 }), x, H - 0.03, z, grp);
+        const tube = mesh(BOX(0.2, 0.04, 1.4), BM(loc.dark ? 0xff2e88 : 0xf4fff9), x, H - 0.07, z, grp);
+        if (Math.random() < 0.25) anim.push({ k: 'flicker', m: tube, base: tube.material.color.clone() });
+      }
+    }
+    // door + exit sign
+    mesh(BOX(1.3, 2.3, 0.08), M(0x2a2f3a), 0, 1.15, D / 2 - 0.03, grp);
+    const door = mesh(BOX(1.1, 2.15, 0.05), partM, 0, 1.08, D / 2 - 0.09, grp);
+    door.position.x = -0.05;
+    const exit = textPlane('ВЫХОД', '#eafff0', 0.7, 0.18, '900 70px Unbounded, sans-serif');
+    exit.position.set(0, 2.55, D / 2 - 0.06); exit.rotation.y = Math.PI; grp.add(exit);
+    mesh(BOX(0.76, 0.22, 0.04), M(0x0f8a3c, { e: 0x0a5a28 }), 0, 2.55, D / 2 - 0.03, grp);
+    // sinks + mirrors on the front wall
+    for (let x = 1.5; x < W / 2 - 0.5; x += 1.25) for (const sx of [-1, 1]) {
+      const X = sx * x, Z = D / 2 - 0.3;
+      mesh(CYL(0.07, 0.09, 0.75, 8), M(loc.porc, { r: 0.15 }), X, 0.375, Z, grp);
+      const basin = mesh(BOX(0.55, 0.14, 0.42), M(loc.porc, { r: 0.15, m: loc.kind === 'gold' ? 1 : 0 }), X, 0.82, Z - 0.05, grp);
+      mesh(BOX(0.45, 0.02, 0.3), M(0x7fc6e8, { r: 0.1 }), X, 0.89, Z - 0.05, grp);
+      mesh(CYL(0.02, 0.02, 0.18, 6), M(0xdde4ee, { r: 0.15, m: 1 }), X, 0.98, Z + 0.12, grp);
+      const mir = mesh(new THREE.PlaneGeometry(0.6, 0.8), MIRROR_MAT(), X, 1.6, D / 2 - 0.02, grp);
+      mir.rotation.y = Math.PI;
+      col.push({ x0: X - 0.3, x1: X + 0.3, z0: Z - 0.3, z1: D / 2 });
+      void basin;
+    }
+    // graffiti
+    const gl = loc.graffiti || [];
+    gl.forEach((txt, i) => {
+      const colr = pick(['#d81e2c', '#1a1a1a', '#1f3fd1', '#7a1fa2']);
+      const tp = textPlane(txt, colr, 1.8, 0.45, (i % 2 ? '700 54px Rubik, sans-serif' : '900 54px Unbounded, sans-serif'), rand(-0.12, 0.12));
+      const where = i % 4, y = 2.45 + (i % 2) * 0.3;
+      if (where === 0) tp.position.set(-W / 4, y, -D / 2 + 0.02);
+      else if (where === 3) tp.position.set(W / 4, y, -D / 2 + 0.02);
+      else if (where === 1) { tp.position.set(-W / 2 + 0.02, y, -D / 6 + i * 0.7); tp.rotation.y = Math.PI / 2; }
+      else { tp.position.set(W / 2 - 0.02, y, D / 6 - i * 0.7); tp.rotation.y = -Math.PI / 2; }
+      grp.add(tp);
+    });
+    // partitions between stalls
+    if (loc.kind !== 'bio') {
+      const zs = new Set();
+      for (const t of lay.toilets) if (Math.abs(t.rot) > 0.1) { zs.add((t.z - 0.85).toFixed(2)); zs.add((t.z + 0.85).toFixed(2)); }
+      for (const zz of zs) for (const sx of [-1, 1]) {
+        const z = +zz, x = sx * (W / 2 - 0.62);
+        mesh(BOX(1.24, 1.55, 0.05), partM, x, 0.95, z, grp);
+        mesh(CYL(0.02, 0.02, 0.17, 5), M(0xdde4ee, { m: 1, r: 0.2 }), x - sx * 0.55, 0.085, z, grp);
+        col.push({ x0: x - 0.62, x1: x + 0.62, z0: z - 0.05, z1: z + 0.05 });
+      }
+      const xs = new Set();
+      for (const t of lay.toilets) if (Math.abs(t.rot) < 0.1) { xs.add((t.x - 0.85).toFixed(2)); xs.add((t.x + 0.85).toFixed(2)); }
+      for (const xx of xs) {
+        const x = +xx, z = -D / 2 + 0.62;
+        mesh(BOX(0.05, 1.55, 1.24), partM, x, 0.95, z, grp);
+        col.push({ x0: x - 0.05, x1: x + 0.05, z0: z - 0.62, z1: z + 0.62 });
+      }
+    }
+  } else {
+    // festival: fence, trees, stage, sky
+    const fence = M(0x8a5a2b, { r: 0.8 });
+    for (const [x0, z0, x1, z1] of [[-W / 2 - 0.3, -D / 2 - 0.3, W / 2 + 0.3, -D / 2 - 0.3], [-W / 2 - 0.3, D / 2 + 0.3, W / 2 + 0.3, D / 2 + 0.3], [-W / 2 - 0.3, -D / 2 - 0.3, -W / 2 - 0.3, D / 2 + 0.3], [W / 2 + 0.3, -D / 2 - 0.3, W / 2 + 0.3, D / 2 + 0.3]]) {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / 1.2);
+      for (let i = 0; i <= n; i++) mesh(BOX(0.1, 1.1, 0.1), fence, lerp(x0, x1, i / n), 0.55, lerp(z0, z1, i / n), grp);
+      const rail = mesh(BOX(len, 0.08, 0.06), fence, (x0 + x1) / 2, 0.85, (z0 + z1) / 2, grp);
+      rail.rotation.y = Math.atan2(-(z1 - z0), x1 - x0);
+      const rail2 = rail.clone(); rail2.position.y = 0.45; grp.add(rail2);
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = rand(0, TAU), r = rand(Math.max(W, D) / 2 + 3, Math.max(W, D) / 2 + 16);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, s = rand(0.8, 1.6);
+      mesh(CYL(0.12 * s, 0.16 * s, 1.2 * s, 6), M(0x6b4423), x, 0.6 * s, z, grp);
+      mesh(geo('tree', () => new THREE.ConeGeometry(1, 2.2, 7)), M(pick([0x2e8b3a, 0x3aa148, 0x247a30])), x, 1.2 * s + 1.0 * s, z, grp).scale.setScalar(s);
+    }
+    const stage = new THREE.Group(); stage.position.set(0, 0, -D / 2 - 9); grp.add(stage);
+    mesh(BOX(12, 1.2, 5), M(0x1a1a22), 0, 0.6, 0, stage);
+    mesh(BOX(12.4, 0.3, 0.3), M(0x333333, { m: 0.8 }), 0, 6, 2.3, stage);
+    for (const x of [-6, 6]) mesh(BOX(0.3, 6, 0.3), M(0x333333, { m: 0.8 }), x, 3, 2.3, stage);
+    const ban = textPlane('ПИВО-РОК 2026', '#ffc928', 9, 2.2, '900 72px Unbounded, sans-serif'); ban.position.set(0, 4.6, 2.35); stage.add(ban);
+    mesh(BOX(9.4, 2.4, 0.1), M(0xff2e88), 0, 4.6, 2.28, stage);
+    for (const x of [-4.5, 4.5]) { mesh(BOX(1.4, 2.6, 1.2), M(0x111111), x, 2.5, 1.5, stage); mesh(CYL(0.45, 0.45, 0.05, 12), M(0x333333), x, 2.8, 2.12, stage).rotation.x = Math.PI / 2; }
+    // bio cabins
+    for (const t of lay.toilets) {
+      const cab = new THREE.Group(); cab.position.set(t.x, 0, t.z); cab.rotation.y = t.rot; grp.add(cab);
+      const cm = M(loc.part, { r: 0.5 });
+      mesh(BOX(1.3, 2.35, 0.05), cm, 0, 1.175, -0.5, cab);
+      mesh(BOX(0.05, 2.35, 1.4), cm, -0.65, 1.175, 0.2, cab);
+      mesh(BOX(0.05, 2.35, 1.4), cm, 0.65, 1.175, 0.2, cab);
+      mesh(BOX(1.4, 0.1, 1.5), M(0xf4f8ff, { r: 0.6 }), 0, 2.4, 0.2, cab);
+      const dr = new THREE.Group(); dr.position.set(0.65, 0, 0.9); dr.rotation.y = -1.9; cab.add(dr);
+      mesh(BOX(1.25, 2.2, 0.05), cm, -0.62, 1.12, 0, dr);
+      mesh(BOX(0.18, 0.06, 0.02), M(0xd81e2c), -1.05, 1.2, 0.03, dr);
+      for (const sx of [-0.65, 0.65]) col.push(aabbRot(t.x, t.z, t.rot, sx - 0.05, sx + 0.05, -0.5, 0.9));
+      col.push(aabbRot(t.x, t.z, t.rot, -0.65, 0.65, -0.55, -0.45));
+    }
+  }
+  // location flavour
+  if (loc.id === 'club') {
+    const ball = mesh(ICO(0.45, 1), M(0xe8eef5, { m: 1, r: 0.05 }), 0, H - 0.8, 0, grp);
+    anim.push({ k: 'spin', m: ball, s: 0.6 });
+    for (let i = 0; i < 4; i++) {
+      const pl = new THREE.PointLight(i % 2 ? 0xff2e88 : 0x2fd3ff, 6, 14, 1.2);
+      pl.position.set((i % 2 ? -1 : 1) * W / 4, 2.4, (i < 2 ? -1 : 1) * D / 4);
+      grp.add(pl); anim.push({ k: 'disco', l: pl, ph: i * 1.6 });
+    }
+    for (const sx of [-1, 1]) { mesh(BOX(0.04, 0.06, D - 0.4), BM(sx < 0 ? 0xff2e88 : 0x2fd3ff), sx * (W / 2 - 0.03), 2.6, 0, grp); }
+    mesh(BOX(W - 0.4, 0.06, 0.04), BM(0xffc928), 0, 2.6, -D / 2 + 0.03, grp);
+  }
+  if (loc.id === 'space') {
+    const win = canvasTex(512, 256, (g, w, h) => {
+      g.fillStyle = '#05081a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${Math.random()})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      const gr = g.createRadialGradient(w * 0.7, h * 1.6, h * 0.9, w * 0.7, h * 1.6, h * 1.25); gr.addColorStop(0, '#2f7bff'); gr.addColorStop(0.85, '#7fd3ff'); gr.addColorStop(1, 'rgba(127,211,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(w * 0.7, h * 1.6, h * 1.25, 0, TAU); g.fill();
+    });
+    win.wrapS = win.wrapT = THREE.ClampToEdgeWrapping;
+    for (const sx of [-1, 1]) { const wm = mesh(new THREE.PlaneGeometry(2.6, 1.0), new THREE.MeshBasicMaterial({ map: win }), sx * 2.2, 2.65, -D / 2 + 0.03, grp); void wm; mesh(BOX(2.75, 1.15, 0.03), M(0x5a6a85, { m: 0.7, r: 0.3 }), sx * 2.2, 2.65, -D / 2 + 0.01, grp); }
+    for (const x of [-W / 2 + 0.3, W / 2 - 0.3]) mesh(CYL(0.08, 0.08, D, 6), M(0xff6a00, { r: 0.4 }), x, H - 0.25, 0, grp).rotation.x = Math.PI / 2;
+  }
+  if (loc.id === 'palace') {
+    const carpet = mesh(new THREE.PlaneGeometry(2.2, D - 0.6), M(0xb0122f, { r: 0.95, flat: false }), 0, 0.006, 0, grp); carpet.rotation.x = -Math.PI / 2;
+    const ch = new THREE.Group(); ch.position.set(0, H - 0.9, 0); grp.add(ch);
+    const ring = mesh(geo('chand', () => new THREE.TorusGeometry(0.7, 0.04, 6, 20)), M(0xffc928, { m: 1, r: 0.2 }), 0, 0, 0, ch); ring.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; mesh(ICO(0.07, 0), BM(0xfff4c9), Math.cos(a) * 0.7, -0.12, Math.sin(a) * 0.7, ch); }
+    mesh(CYL(0.02, 0.02, 0.9, 5), M(0xffc928, { m: 1, r: 0.2 }), 0, 0.45, 0, ch);
+    anim.push({ k: 'spin', m: ch, s: 0.15 });
+    const frames = [[0x2a4d8f, 'Вован Вованыч'], [0x8f2a4d, 'Яхта №3']];
+    frames.forEach(([c, txt], i) => {
+      const x = (i ? 1 : -1) * 2.4;
+      mesh(BOX(1.5, 1.1, 0.06), M(0xffc928, { m: 1, r: 0.25 }), x, 2.55, D / 2 - 0.05, grp);
+      mesh(BOX(1.3, 0.9, 0.02), M(c), x, 2.55, D / 2 - 0.09, grp);
+      const tp = textPlane(txt, '#ffe9a8', 1.2, 0.3, '700 54px Rubik, sans-serif'); tp.position.set(x, 2.55, D / 2 - 0.11); tp.rotation.y = Math.PI; grp.add(tp);
+    });
+  }
+  // toilets as colliders
+  for (const t of lay.toilets) col.push(aabbRot(t.x, t.z, t.rot, -0.3, 0.3, -0.5, 0.38));
+  return { grp, col, anim, W, D };
+}
+function animateRoom(room, t) {
+  for (const a of room.anim) {
+    if (a.k === 'flicker') { const on = Math.sin(t * 23) + Math.sin(t * 7.3) > -1.4 || Math.random() > 0.3; a.m.material.color.copy(a.base).multiplyScalar(on ? 1 : 0.35); }
+    else if (a.k === 'spin') a.m.rotation.y = t * a.s;
+    else if (a.k === 'disco') { a.l.intensity = 4 + Math.sin(t * 3 + a.ph) * 3; a.l.position.y = 2.2 + Math.sin(t * 2 + a.ph) * 0.4; }
+  }
+}
+
+// ============================================================ host simulation (authoritative world)
+const BOSS_ID = 900;
+const EVENTS = {
+  rush: { name: 'ЧАС ПИК', desc: 'Посетители бегут толпой. Монеты ×1,5', dur: 35 },
+  shawarma: { name: 'ШАУРМА-ФЕСТ', desc: 'Вся грязь — зелёная слизь. Монеты ×2', dur: 40 },
+  goldrush: { name: 'ЗОЛОТАЯ ЛИХОРАДКА', desc: 'Золотые какашки повсюду!', dur: 25 },
+  boss: { name: 'ЗАСОР ВЕКА', desc: 'Гигантский унитаз! Почистите его вместе', dur: 75 },
+};
+class Server {
+  constructor(locIdx) {
+    this.players = new Map();
+    this.t = 0;
+    this.setLoc(locIdx, true);
+  }
+  setLoc(i, initial) {
+    this.loc = i;
+    this.L = LOCS[i];
+    this.lay = layoutRoom(this.L);
+    this.toilets = new Map();
+    for (const d of this.lay.toilets) this.toilets.set(d.id, { ...d, stains: [], sid: 1, contrib: {}, n: 0, g: 0, busy: 0 });
+    this.npcs = []; this.nid = 1;
+    this.event = null; this.evT = rand(70, 100); this.rmBoss = 0;
+    this.spawnT = 0.5; this.ambT = 5;
+    this.cleaned = 0;
+    this.dq = new Map();
+    this.sendT = 0;
+    for (const t of this.toilets.values()) if (Math.random() < 0.65) this.dirty(t, randi(2, 4), true);
+    if (!initial) this.broadcast({ t: 'loc', ...this.snapshot() });
+  }
+  broadcast(m) { NET.broadcast(m); }
+  goldMult() {
+    let s = 0, n = 0;
+    for (const p of this.players.values()) { s += p.gm || 1; n++; }
+    return n ? s / n : 1;
+  }
+  dirty(t, count, silent) {
+    const tier = this.L.tier, ev = this.event && this.event.k;
+    for (let i = 0; i < count && t.stains.length < (t.boss ? 18 : 9); i++) {
+      let k;
+      const goldCh = 0.012 * (ev === 'goldrush' ? 12 : 1) * this.goldMult();
+      if (Math.random() < goldCh) k = 'gold';
+      else if (ev === 'shawarma') k = Math.random() < 0.75 ? 'slime' : 'poo';
+      else {
+        const q = Math.random();
+        k = q < 0.36 ? 'poo' : q < 0.58 ? 'pee' : q < 0.7 ? 'turd' : q < 0.82 ? 'slime' : q < 0.9 ? 'gum' : tier >= 3 ? 'mold' : 'poo';
+      }
+      if (k === 'turd' && (t.kind === 'squat' || t.stains.some((s) => s.k === 'turd'))) k = 'poo';
+      const sid = t.sid++;
+      const r = rng32((sid * 7919) ^ (t.id * 104729) ^ randi(1, 1e9));
+      const spot = stainSpot(t.kind, k, r);
+      const D = STAIN[k];
+      let hp = stainHp(tier) * D.hp * rand(0.85, 1.15);
+      if (t.boss) hp *= t.hpMul;
+      const s = D.flat && spot.p[1] > 0.05 ? rand(0.03, 0.045) : rand(D.s[0], D.s[1]) * (spot.p[1] < 0.05 && !D.flat ? 1.4 : 1);
+      t.stains.push({ id: sid, k, p: spot.p.map((v) => +v.toFixed(3)), n: spot.n.map((v) => +v.toFixed(3)), s: +s.toFixed(3), hp, mhp: hp });
+      t.n++;
+      if (k === 'gold') t.g++;
+    }
+    if (!silent) this.broadcast({ t: 'tsp', tid: t.id, st: t.stains });
+  }
+  snapshot() {
+    return {
+      loc: this.loc,
+      T: [...this.toilets.values()].map((t) => ({ d: { id: t.id, x: t.x, z: t.z, rot: t.rot, kind: t.kind, scale: t.scale, boss: !!t.boss }, st: t.stains })),
+      ev: this.event ? { k: this.event.k, d: this.event.t } : null,
+    };
+  }
+  handle(from, m) {
+    if (!m || typeof m.t !== 'string') return;
+    switch (m.t) {
+      case 'hi': {
+        const isNew = !this.players.has(from);
+        this.players.set(from, { ...(m.s || {}) });
+        NET.sendTo(from, { t: 'wel', id: from, ...this.snapshot() });
+        if (isNew && from !== 'H') this.broadcast({ t: 'join', id: from, name: String((m.s && m.s.n) || '?').slice(0, 16) });
+        break;
+      }
+      case 'st': { let p = this.players.get(from); if (!p) this.players.set(from, (p = {})); Object.assign(p, m.s || {}); break; }
+      case 'hit': if (Array.isArray(m.h)) this.onHit(from, m.h.slice(0, 200)); break;
+      case 'push': if (typeof m.tgt === 'string' && Array.isArray(m.v)) NET.sendTo(m.tgt, { t: 'kb', v: m.v.slice(0, 3).map(Number), from }); break;
+      case 'npoke': this.pokeNpc(m.nid, m.v); break;
+      case 'tp': if (Array.isArray(m.p) && Array.isArray(m.v)) this.broadcast({ t: 'tp', from, p: m.p.slice(0, 3).map(Number), v: m.v.slice(0, 3).map(Number) }); break;
+      case 'chat': this.broadcast({ t: 'chat', from, name: this.pname(from), m: String(m.m || '').slice(0, 90) }); break;
+      case 'ann': this.broadcast({ t: 'ann', from, k: String(m.k), name: this.pname(from), v: Number(m.v) || 0 }); break;
+      case 'fx': this.broadcast({ t: 'fx', k: String(m.k), p: Array.isArray(m.p) ? m.p.slice(0, 3).map(Number) : null, from }); break;
+    }
+  }
+  pname(id) { const p = this.players.get(id); return String((p && p.n) || 'Кто-то').slice(0, 16); }
+  removePlayer(id) {
+    if (!this.players.has(id)) return;
+    const name = this.pname(id);
+    this.players.delete(id);
+    this.broadcast({ t: 'left', id, name });
+  }
+  onHit(from, list) {
+    for (const h of list) {
+      if (!Array.isArray(h)) continue;
+      const [tid, sid, dmg] = h;
+      const t = this.toilets.get(tid);
+      if (!t || !(dmg > 0)) continue;
+      const i = t.stains.findIndex((s) => s.id === sid);
+      if (i < 0) continue;
+      const st = t.stains[i];
+      const d = Math.min(dmg, st.hp);
+      st.hp -= d;
+      t.contrib[from] = (t.contrib[from] || 0) + d;
+      let q = this.dq.get(tid);
+      if (!q) this.dq.set(tid, (q = new Set()));
+      q.add(sid);
+      if (st.hp <= st.mhp * 1e-3) {
+        st.hp = 0;
+        t.stains.splice(i, 1);
+        if (!t.stains.length) this.clean(t);
+      }
+    }
+  }
+  flushTh() {
+    if (!this.dq.size) return;
+    const u = [];
+    for (const [tid, set] of this.dq) {
+      const t = this.toilets.get(tid);
+      for (const sid of set) { const st = t && t.stains.find((s) => s.id === sid); u.push([tid, sid, st ? +st.hp.toPrecision(5) : 0]); }
+    }
+    this.dq.clear();
+    this.broadcast({ t: 'th', u });
+  }
+  clean(t) {
+    this.flushTh();
+    const tot = Object.values(t.contrib).reduce((a, b) => a + b, 0) || 1;
+    const c = {};
+    for (const [pid, v] of Object.entries(t.contrib)) c[pid] = +(v / tot).toFixed(3);
+    this.broadcast({ t: 'cl', tid: t.id, c, n: t.n, g: t.g, tier: this.L.tier, boss: !!t.boss, ev: (this.event && this.event.k) || '' });
+    t.contrib = {}; t.n = 0; t.g = 0;
+    this.cleaned++;
+    if (t.boss) this.endBoss(true);
+  }
+  // ---------- visitors
+  approach(t) {
+    const fx = Math.sin(t.rot), fz = Math.cos(t.rot);
+    const side = Math.abs(t.rot) > 0.1;
+    const aisle = side ? [t.x + fx * 2.2, t.z] : [t.x, t.z + 2.2];
+    return { aisle, front: [t.x + fx * 0.95, t.z + fz * 0.95], seat: [t.x + fx * 0.12, t.z + fz * 0.12] };
+  }
+  spawnNpc() {
+    const free = [...this.toilets.values()].filter((t) => !t.boss && !t.busy && t.stains.length < 7);
+    if (!free.length) return false;
+    free.sort((a, b) => a.stains.length - b.stains.length + rand(-1.5, 1.5));
+    const t = free[0];
+    t.busy = 1;
+    const ap = this.approach(t), door = this.lay.door;
+    const n = {
+      id: this.nid++, seed: randi(1, 1e9), x: door.x + rand(-0.4, 0.4), z: door.z, ry: Math.PI, st: 0, tid: t.id,
+      path: [[door.x, door.z - 1.2], ap.aisle, ap.front, ap.seat], back: [ap.front, ap.aisle, [door.x, door.z - 1.2], [door.x, door.z + 0.4]],
+      t: 0, sp: rand(1.5, 2.2) * (this.event && this.event.k === 'rush' ? 1.7 : 1), kx: 0, kz: 0,
+    };
+    this.npcs.push(n);
+    if (Math.random() < 0.45) this.say(n, 0);
+    return true;
+  }
+  say(n, kind) {
+    const arr = kind === 0 ? SAY_IN : kind === 1 ? SAY_OUT : SAY_POKE;
+    this.broadcast({ t: 'say', nid: n.id, k: kind, i: randi(0, arr.length - 1) });
+  }
+  pokeNpc(nid, v) {
+    const n = this.npcs.find((q) => q.id === nid);
+    if (!n || !Array.isArray(v)) return;
+    n.kx += clamp(+v[0] || 0, -12, 12); n.kz += clamp(+v[1] || 0, -12, 12);
+    if (n.st === 1) {
+      const t = this.toilets.get(n.tid);
+      if (t) { this.dirty(t, randi(1, 2)); t.busy = 0; }
+      n.st = 3; n.path = n.back.map((p) => [...p]);
+    }
+    this.say(n, 2);
+  }
+  updNpcs(dt) {
+    const W = this.lay.W, D = this.lay.D;
+    for (let i = this.npcs.length - 1; i >= 0; i--) {
+      const n = this.npcs[i];
+      if (n.kx || n.kz) {
+        n.x = clamp(n.x + n.kx * dt, -W / 2 + 0.3, W / 2 - 0.3); n.z = clamp(n.z + n.kz * dt, -D / 2 + 0.3, D / 2 - 0.1);
+        const f = Math.pow(0.02, dt); n.kx *= f; n.kz *= f;
+        if (Math.abs(n.kx) + Math.abs(n.kz) < 0.05) n.kx = n.kz = 0;
+      }
+      if (n.st === 1) {
+        n.t -= dt;
+        if (n.t <= 0) {
+          const t = this.toilets.get(n.tid);
+          if (t) {
+            this.dirty(t, randi(2, 3 + Math.min(3, this.L.tier >> 1)));
+            t.busy = 0;
+            if (Math.random() < 0.55) this.broadcast({ t: 'fx', k: 'flush', p: [t.x, 0.5, t.z] });
+          }
+          n.st = 2; n.path = n.back.map((p) => [...p]);
+          if (Math.random() < 0.5) this.say(n, 1);
+        }
+        continue;
+      }
+      const tgt = n.path[0];
+      if (!tgt) {
+        if (n.st === 0) {
+          const t = this.toilets.get(n.tid);
+          n.st = 1; n.t = rand(2.2, 3.6);
+          if (t) { n.ry = t.rot; this.broadcast({ t: 'fx', k: 'fart', p: [t.x, 0.7, t.z] }); }
+        } else this.npcs.splice(i, 1);
+        continue;
+      }
+      const dx = tgt[0] - n.x, dz = tgt[1] - n.z, d = Math.hypot(dx, dz);
+      const sp = n.sp * (n.st === 3 ? 1.9 : 1);
+      if (d < sp * dt + 0.02) { n.x = tgt[0]; n.z = tgt[1]; n.path.shift(); }
+      else { n.x += (dx / d) * sp * dt; n.z += (dz / d) * sp * dt; n.ry = Math.atan2(dx, dz); }
+    }
+  }
+  // ---------- events & boss
+  startEvent(k) {
+    if (k === 'boss') return this.startBoss();
+    const d = EVENTS[k].dur;
+    this.event = { k, t: d };
+    this.broadcast({ t: 'ev', k, d });
+    if (k === 'goldrush') {
+      const list = [...this.toilets.values()].filter((t) => !t.boss);
+      for (let i = 0; i < 3; i++) this.dirty(pick(list), 1);
+    }
+  }
+  startBoss() {
+    let dps = 0;
+    for (const p of this.players.values()) dps += Math.max(1, p.dps || 1);
+    const dur = EVENTS.boss.dur;
+    const total = Math.max(dps * dur * 0.45, stainHp(this.L.tier) * 40);
+    const count = 14;
+    const kind = this.L.kind === 'squat' || this.L.kind === 'bio' ? 'classic' : this.L.kind;
+    const t = { id: BOSS_ID, x: 0, z: -0.4, rot: 0, kind, scale: 2.4, boss: true, stains: [], sid: 1, contrib: {}, n: 0, g: 0, busy: 1, hpMul: total / (count * stainHp(this.L.tier) * 1.3) };
+    this.toilets.set(BOSS_ID, t);
+    this.event = { k: 'boss', t: dur };
+    this.broadcast({ t: 'addT', d: { id: t.id, x: t.x, z: t.z, rot: t.rot, kind: t.kind, scale: t.scale, boss: true } });
+    this.dirty(t, count);
+    this.broadcast({ t: 'ev', k: 'boss', d: dur });
+  }
+  endBoss(win) {
+    if (!this.event || this.event.k !== 'boss') return;
+    this.event = null;
+    this.broadcast({ t: 'ev', k: win ? 'boss_win' : 'boss_fail', d: 0 });
+    this.rmBoss = win ? 2.5 : 1.2;
+    const t = this.toilets.get(BOSS_ID);
+    if (t && !win) { t.stains = []; }
+  }
+  updEvent(dt) {
+    if (this.rmBoss > 0) {
+      this.rmBoss -= dt;
+      if (this.rmBoss <= 0) { this.toilets.delete(BOSS_ID); this.broadcast({ t: 'rmT', id: BOSS_ID }); }
+    }
+    if (this.event) {
+      this.event.t -= dt;
+      if (this.event.t <= 0) {
+        if (this.event.k === 'boss') this.endBoss(false);
+        else { this.event = null; this.broadcast({ t: 'ev', k: 'end', d: 0 }); }
+      }
+      return;
+    }
+    if (this.toilets.has(BOSS_ID)) return;
+    this.evT -= dt;
+    if (this.evT <= 0) {
+      this.evT = rand(80, 140);
+      const opts = ['rush', 'shawarma', 'goldrush'];
+      if (this.cleaned >= 12) opts.push('boss', 'boss');
+      this.startEvent(pick(opts));
+    }
+  }
+  packPlayers() {
+    const out = [];
+    for (const [id, p] of this.players) out.push([id, p.n, p.c, p.h, p.f, p.l, p.x, p.y, p.z, p.ry, p.rx, p.sc, p.b, p.e, p.tc]);
+    return out;
+  }
+  update(dt) {
+    this.t += dt;
+    this.updNpcs(dt);
+    const list = [...this.toilets.values()].filter((t) => !t.boss);
+    const dirtyN = list.filter((t) => t.stains.length > 0).length;
+    const incoming = this.npcs.filter((n) => n.st === 0 || n.st === 1).length;
+    const target = Math.ceil(list.length * (this.event && this.event.k === 'rush' ? 0.95 : 0.72));
+    const maxN = Math.min(list.length, 5 + this.players.size * 2);
+    this.spawnT -= dt; this.ambT -= dt;
+    if (this.spawnT <= 0 && this.npcs.length < maxN && dirtyN + incoming < target) {
+      this.spawnT = this.spawnNpc() ? (this.event && this.event.k === 'rush' ? 0.35 : rand(0.6, 1.3)) : 0.5;
+    } else if (this.ambT <= 0) {
+      this.ambT = rand(6, 12);
+      if (this.npcs.length < maxN) this.spawnNpc();
+    }
+    this.updEvent(dt);
+    this.sendT -= dt;
+    if (this.sendT <= 0) {
+      this.sendT = 1 / 12;
+      this.flushTh();
+      this.broadcast({ t: 'ps', p: this.packPlayers() });
+      this.broadcast({ t: 'np', n: this.npcs.map((n) => [n.id, n.seed, +n.x.toFixed(2), +n.z.toFixed(2), +n.ry.toFixed(2), n.st]) });
+    }
+  }
+}
+
+// ============================================================ networking (PeerJS / WebRTC, host-authoritative)
+const PEER_PREFIX = 'zolotaya-vilka-v1-';
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const netHint = () => { let framed = true; try { framed = window.self !== window.top; } catch (e) { /* cross-origin parent */ } return framed ? '. Если игра открыта во встроенном окне (например, в Claude), онлайн там заблокирован: открой index.html прямо в браузере' : ''; };
+const genCode = () => Array.from({ length: 4 }, () => CODE_ABC[randi(0, CODE_ABC.length - 1)]).join('');
+const NET = {
+  mode: 'offline', peer: null, conns: new Map(), conn: null, code: '', server: null,
+  available() { return typeof window.Peer === 'function' && typeof window.RTCPeerConnection === 'function'; },
+  sendToHost(m) {
+    if (this.mode === 'client') { if (this.conn && this.conn.open) { try { this.conn.send(m); } catch (e) { /* dropped */ } } }
+    else if (this.server) this.server.handle(G.myId, m);
+  },
+  broadcast(m) {
+    if (this.mode === 'host') for (const c of this.conns.values()) if (c.open) { try { c.send(m); } catch (e) { /* dropped */ } }
+    clientHandle(m);
+  },
+  sendTo(id, m) {
+    if (id === G.myId) return clientHandle(m);
+    const c = this.conns.get(id);
+    if (c && c.open) { try { c.send(m); } catch (e) { /* dropped */ } }
+  },
+  host() {
+    return new Promise((res, rej) => {
+      if (!this.available()) return rej(new Error('Онлайн недоступен в этом окне браузера' + netHint()));
+      const attempt = (n) => {
+        const code = genCode();
+        const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+        let done = false;
+        const to = setTimeout(() => { if (!done) { done = true; peer.destroy(); rej(new Error('Сервер связи не отвечает' + netHint())); } }, 12000);
+        peer.on('open', () => {
+          if (done) return;
+          done = true; clearTimeout(to);
+          this.peer = peer; this.mode = 'host'; this.code = code;
+          res(code);
+        });
+        peer.on('error', (e) => {
+          if (!done) {
+            done = true; clearTimeout(to); peer.destroy();
+            if (e.type === 'unavailable-id' && n < 4) return attempt(n + 1);
+            return rej(new Error('Не удалось открыть комнату (' + e.type + ')' + netHint()));
+          }
+          console.warn('peer', e.type);
+        });
+        peer.on('connection', (conn) => this.onConn(conn));
+        peer.on('disconnected', () => { if (this.peer === peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 1500); });
+      };
+      attempt(0);
+    });
+  },
+  onConn(conn) {
+    conn.on('open', () => {
+      if (this.conns.size >= 7) { try { conn.send({ t: 'full' }); } catch (e) { /* ignore */ } setTimeout(() => conn.close(), 400); return; }
+      this.conns.set(conn.peer, conn);
+    });
+    conn.on('data', (m) => { if (m && typeof m === 'object' && this.server && this.conns.has(conn.peer)) this.server.handle(conn.peer, m); });
+    conn.on('close', () => { this.conns.delete(conn.peer); if (this.server) this.server.removePlayer(conn.peer); });
+    conn.on('error', () => {});
+  },
+  join(code) {
+    return new Promise((res, rej) => {
+      if (!this.available()) return rej(new Error('Онлайн недоступен в этом окне браузера' + netHint()));
+      const peer = new Peer({ debug: 0 });
+      let done = false;
+      const fail = (msg) => { if (done) return; done = true; clearTimeout(to); try { peer.destroy(); } catch (e) { /* ignore */ } rej(new Error(msg)); };
+      const to = setTimeout(() => fail('Комната не ответила. Проверь код' + netHint()), 15000);
+      peer.on('open', () => {
+        const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
+        conn.on('open', () => {
+          if (done) return;
+          done = true; clearTimeout(to);
+          this.peer = peer; this.conn = conn; this.mode = 'client'; this.code = code;
+          res();
+        });
+        conn.on('data', (m) => { if (m && typeof m === 'object' && this.conn === conn) clientHandle(m); });
+        conn.on('close', () => { if (this.conn === conn) onHostLost('Хост закрыл комнату'); });
+        conn.on('error', () => {});
+      });
+      peer.on('error', (e) => {
+        if (!done) fail(e.type === 'peer-unavailable' ? 'Комната ' + code + ' не найдена' : 'Ошибка сети (' + e.type + ')' + netHint());
+      });
+    });
+  },
+  leave() {
+    const p = this.peer;
+    this.peer = null; this.conn = null; this.conns.clear(); this.mode = 'offline'; this.code = '';
+    if (p) { try { p.destroy(); } catch (e) { /* ignore */ } }
+  },
+};
+
+// ============================================================ client state
+const G = {
+  mode: 'menu', myId: 'H', loc: 0, room: null, lay: null,
+  toilets: new Map(), npcs: new Map(), others: new Map(), rolls: [],
+  event: null, flood: 0, floodMesh: null, combo: 0, comboT: 0, adren: 0, stink: 0,
+  third: false, locked: false, freeLook: false, chatOpen: false, pauseOpen: false, cerOpen: false,
+  time: 0, lastHost: 0, hitQ: [], hitT: 0, stT: 0, earn: [], aim: null, marks: new Map(),
+};
+const me = {
+  pos: new THREE.Vector3(0, 0, 3), vel: new THREE.Vector3(), kb: new THREE.Vector3(), yaw: 0, pitch: -0.1,
+  ground: true, bob: 0, stepT: 0, strokeT: 0, pokeCD: 0, throwCD: 0, scrub: false, stab: 0, shake: 0, wave: 0, av: null,
+};
+const keys = {};
+const myBots = [];
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _dir = new THREE.Vector3(), _head = new THREE.Vector3();
+
+// ---------- first-person viewmodel (rendered in its own pass so it never clips)
+const vmScene = new THREE.Scene();
+vmScene.environment = scene.environment;
+vmScene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 1.1));
+const vmSun = new THREE.DirectionalLight(0xffffff, 1.6); vmSun.position.set(2, 4, 3); vmScene.add(vmSun);
+const vmCam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.01, 10);
+window.addEventListener('resize', () => { vmCam.aspect = innerWidth / innerHeight; vmCam.updateProjectionMatrix(); });
+const vmRig = new THREE.Group(); vmScene.add(vmRig);
+let vmFork = null, vmForkIdx = -1;
+const vmHand = new THREE.Group(); vmRig.add(vmHand);
+mesh(SPH(0.032, 9, 7), M(0xffd21f, { r: 0.35 }), 0, -0.01, 0.04, vmHand).scale.set(1, 0.9, 1.35);
+mesh(CYL(0.03, 0.036, 0.07, 8), M(0xffd21f, { r: 0.35 }), 0, -0.016, 0.1, vmHand).rotation.x = Math.PI / 2;
+function setViewFork(idx) {
+  if (vmForkIdx === idx) return;
+  vmForkIdx = idx;
+  if (vmFork) vmRig.remove(vmFork);
+  vmFork = buildFork(idx);
+  vmRig.add(vmFork);
+}
+
+// ============================================================ world (client view)
+function disposeGroup(g) {
+  g.traverse((o) => {
+    if (o.isMesh) {
+      const m = o.material;
+      if (m && !MATS_SET.has(m)) { if (m.map) m.map.dispose(); m.dispose(); }
+      if (o.geometry && !GEO_SET.has(o.geometry)) o.geometry.dispose();
+    }
+  });
+}
+const MATS_SET = { has: (m) => [...MATS.values()].includes(m) };
+const GEO_SET = { has: (g) => Object.values(GEO).includes(g) };
+
+function loadWorld(snap) {
+  if (G.room) { scene.remove(G.room.grp); disposeGroup(G.room.grp); }
+  for (const tv of G.toilets.values()) scene.remove(tv.g);
+  G.toilets.clear();
+  for (const n of G.npcs.values()) { scene.remove(n.av.g); removeLabel(n.label); }
+  G.npcs.clear();
+  for (const r of G.rolls) scene.remove(r.g);
+  G.rolls.length = 0;
+  for (const m of G.marks.values()) m.remove();
+  G.marks.clear();
+  G.loc = snap.loc;
+  const L = LOCS[snap.loc];
+  G.lay = layoutRoom(L);
+  G.room = buildRoom(L, G.lay);
+  scene.add(G.room.grp);
+  scene.background = new THREE.Color(L.outdoor ? 0x8fd3ff : L.fog);
+  scene.fog = new THREE.Fog(L.outdoor ? 0x9fdcff : L.fog, L.outdoor ? 25 : 11, L.outdoor ? 75 : 34);
+  hemi.intensity = L.dark ? 0.35 : 0.9;
+  hemi.color.set(L.dark ? 0x8a6cff : 0xffffff);
+  sun.intensity = L.dark ? 0.35 : L.outdoor ? 1.9 : 1.2;
+  AU.setHum(!L.outdoor);
+  for (const T of snap.T) addToilet(T.d, T.st);
+  G.event = null; G.flood = 0;
+  if (snap.ev) setEvent(snap.ev.k, snap.ev.d, true);
+  me.pos.set(rand(-0.6, 0.6), 0, G.lay.D / 2 - 1.6);
+  me.vel.set(0, 0, 0); me.kb.set(0, 0, 0);
+  me.yaw = 0; me.pitch = -0.12;
+  for (const b of myBots) { b.x = rand(-1, 1); b.z = G.lay.D / 2 - 1; b.tid = null; b.path = []; }
+  if (G.floodMesh) { scene.remove(G.floodMesh); G.floodMesh = null; }
+  G.floodMesh = mesh(new THREE.PlaneGeometry(G.lay.W, G.lay.D), M(0x6b4a1c, { r: 0.1, t: 0.75, flat: false }), 0, -1, 0);
+  G.floodMesh.rotation.x = -Math.PI / 2;
+  scene.add(G.floodMesh);
+  updateHud(true);
+}
+function addToilet(d, st) {
+  if (G.toilets.has(d.id)) removeToilet(d.id);
+  const L = LOCS[G.loc];
+  const g = buildToilet(d.kind, L, d.scale || 1);
+  g.position.set(d.x, 0, d.z);
+  g.rotation.y = d.rot;
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  const tv = { id: d.id, d, g, stains: new Map(), boss: !!d.boss, puffT: rand(0, 2), col: null, rise: d.boss ? 0 : 1 };
+  if (d.boss) { tv.col = aabbRot(d.x, d.z, d.rot, -0.75, 0.75, -1.2, 0.9); g.position.y = -2.2; }
+  G.toilets.set(d.id, tv);
+  setStains(tv, st || []);
+  return tv;
+}
+function removeToilet(id) {
+  const tv = G.toilets.get(id);
+  if (!tv) return;
+  scene.remove(tv.g);
+  G.toilets.delete(id);
+  const mk = G.marks.get(id); if (mk) { mk.remove(); G.marks.delete(id); }
+}
+function setStains(tv, list) {
+  const keep = new Set(list.map((s) => s.id));
+  for (const [sid, sv] of tv.stains) if (!keep.has(sid)) { tv.g.remove(sv.m); tv.stains.delete(sid); }
+  for (const s of list) {
+    let sv = tv.stains.get(s.id);
+    if (!sv) {
+      const m = buildStain(s);
+      tv.g.add(m);
+      tv.g.updateMatrixWorld(true);
+      const wp = new THREE.Vector3();
+      m.getWorldPosition(wp);
+      if (tv.boss) wp.y += 2.2 * (1 - tv.rise);
+      sv = { sid: s.id, k: s.k, hp: s.hp, mhp: s.mhp, s: s.s, m, wp, r: Math.max(0.07, s.s * (tv.d.scale || 1) * 1.45), grow: 0, hitT: 0, myT: -9, dead: false };
+      m.scale.setScalar(0.0001);
+      tv.stains.set(s.id, sv);
+    } else if (G.time - sv.myT > 0.5) sv.hp = s.hp;
+  }
+}
+function killStain(tv, sv, fx) {
+  tv.g.remove(sv.m);
+  tv.stains.delete(sv.sid);
+  if (fx) { burst(sv.wp, STAIN[sv.k].col, 10, 1.8, 0.035); }
+}
+function onTh(u) {
+  for (const [tid, sid, hp] of u) {
+    const tv = G.toilets.get(tid);
+    const sv = tv && tv.stains.get(sid);
+    if (!sv) continue;
+    if (hp <= 0) { if (!sv.dead) { killStain(tv, sv, true); AU.squish(sv.wp); } else killStain(tv, sv, false); continue; }
+    if (sv.dead) { if (G.time - sv.deadT > 0.8) { sv.dead = false; sv.m.visible = true; sv.hp = hp; } continue; }
+    if (hp < sv.hp - 1e-6 && G.time - sv.myT > 0.3) { sv.hitT = 0.15; burst(sv.wp, STAIN[sv.k].col, 3, 1.2, 0.025, 0.4); }
+    if (G.time - sv.myT > 0.5) sv.hp = hp; else sv.hp = Math.min(sv.hp, hp);
+  }
+}
+function aliveStains(tv) { let n = 0; for (const sv of tv.stains.values()) if (!sv.dead) n++; return n; }
+
+// ============================================================ rewards & progression
+function addXp(x) {
+  S.xp += x;
+  let ups = 0;
+  while (S.xp >= xpNeed(S.level)) {
+    S.xp -= xpNeed(S.level);
+    S.level++; S.perkPending++; ups++;
+    const nl = LOCS.find((l) => l.lvl === S.level);
+    if (nl) feed('Открыта локация: ' + nl.name, 'gold');
+  }
+  if (ups) {
+    AU.levelup();
+    banner('УРОВЕНЬ ' + S.level, titleFor(S.level) + ' · выбери перк клавишами 1–3', 'gold');
+    NET.sendToHost({ t: 'ann', k: 'lvl', v: S.level });
+  }
+}
+function onCleaned(m) {
+  const tv = G.toilets.get(m.tid);
+  if (!tv) return;
+  for (const sv of tv.stains.values()) tv.g.remove(sv.m);
+  tv.stains.clear();
+  const sc = tv.d.scale || 1;
+  const pos = new THREE.Vector3(tv.d.x, 0.55 * sc, tv.d.z);
+  sparkle(pos, m.boss ? 90 : 24);
+  tv.shine = 1;
+  const share = m.c[G.myId];
+  if (share === undefined) { AU.flush(pos, 0.5); return; }
+  const st = stats();
+  G.combo = G.comboT > 0 ? G.combo + 1 : 1;
+  G.comboT = st.comboWin;
+  const comboMult = 1 + Math.min(G.combo - 1, 30) * 0.1;
+  const evMult = m.ev === 'rush' ? 1.5 : m.ev === 'shawarma' ? 2 : 1;
+  const team = 1 + 0.1 * PL('team') * G.others.size;
+  const sf = 0.35 + 0.65 * share;
+  const n = Math.max(1, m.n);
+  let coins = coinPerStain(m.tier) * n * st.coinMult * comboMult * evMult * team * sf;
+  coins += m.g * coinPerStain(m.tier) * 25 * st.coinMult * sf;
+  let xp = xpPerStain(m.tier) * n * st.xpMult * sf * (1 + Math.min(G.combo - 1, 30) * 0.03);
+  let cnt = 1;
+  if (m.boss) { coins *= 8; xp *= 6; cnt = 25; S.st.boss++; banner('ЗАСОР ПОБЕЖДЁН!', '+25 унитазов в зачёт', 'gold'); }
+  if (m.g) { S.st.gold++; banner('ЗОЛОТАЯ КАКАШКА!', '+' + fmt(m.g * coinPerStain(m.tier) * 25 * st.coinMult * sf) + ' монет', 'gold'); }
+  const before = S.toilets;
+  S.coins += coins; S.total += coins; S.toilets += cnt;
+  if (G.others.size) S.st.coop += cnt;
+  S.st.maxCombo = Math.max(S.st.maxCombo, G.combo);
+  G.earn.push([G.time, coins]);
+  addXp(xp);
+  popup('+' + fmt(coins), pos.clone().setY(pos.y + 0.5), m.boss || m.g ? 'big' : '');
+  popup('+' + fmt(xp) + ' XP', pos.clone().setY(pos.y + 0.15), 'xp', 0.9);
+  AU.clean(G.combo, pos); AU.coin();
+  if (PL('adren')) G.adren = 3;
+  if (PL('reson')) resonance(tv);
+  if (Math.floor(before / 1000) !== Math.floor(S.toilets / 1000)) NET.sendToHost({ t: 'ann', k: 'mile', v: Math.floor(S.toilets / 1000) * 1000 });
+  if (Math.floor(before / 100) !== Math.floor(S.toilets / 100) && S.toilets < 1000) feed(fmt(Math.floor(S.toilets / 100) * 100) + ' унитазов! Осталось ' + fmt(GOLD_GOAL - S.toilets) + ' до золотой вилки', 'gold');
+  checkGolden();
+  checkAch();
+  saveDirty = true;
+}
+function resonance(src) {
+  let best = null, bd = 1e9;
+  for (const tv of G.toilets.values()) {
+    if (tv === src || !aliveStains(tv)) continue;
+    const d = Math.hypot(tv.d.x - src.d.x, tv.d.z - src.d.z);
+    if (d < bd) { bd = d; best = tv; }
+  }
+  if (!best) return;
+  let tot = 0;
+  for (const sv of best.stains.values()) if (!sv.dead) tot += sv.hp;
+  let dmg = tot * 0.15 * PL('reson');
+  for (const sv of best.stains.values()) { if (sv.dead || dmg <= 0) continue; const d = Math.min(dmg, sv.hp); applyHit(best, sv, d, true); dmg -= d; }
+  sparkle(new THREE.Vector3(best.d.x, 0.6, best.d.z), 10, 0x9be7ff);
+}
+function checkGolden() {
+  if (S.toilets >= GOLD_GOAL && !S.forks.includes(GOLD_IDX)) {
+    S.forks.push(GOLD_IDX);
+    S.fork = GOLD_IDX;
+    save();
+    ceremony();
+    NET.sendToHost({ t: 'ann', k: 'gold', v: S.toilets });
+  }
+}
+function checkAch() {
+  for (const a of ACH) {
+    if (S.ach[a.id] || !a.ok(S)) continue;
+    S.ach[a.id] = 1;
+    S.coins += a.coins; S.total += a.coins;
+    feed('Достижение: ' + a.name + (a.coins ? ' · +' + fmt(a.coins) + ' монет' : ''), 'gold');
+    AU.notify();
+  }
+  S.hatSeen = S.hatSeen || ['none'];
+  for (const h of HATS) if (!S.hatSeen.includes(h.id) && h.ok(S)) { S.hatSeen.push(h.id); feed('Новая шапка в гардеробе: ' + h.name, 'pink'); }
+}
+
+// ============================================================ scrubbing
+function aimStain() {
+  const st = stats();
+  camera.getWorldPosition(_v2);
+  camera.getWorldDirection(_dir);
+  _head.set(me.pos.x, me.pos.y + 1.62, me.pos.z);
+  const reach = st.reach;
+  let best = null, bestT = Infinity;
+  for (const tv of G.toilets.values()) {
+    if (!tv.stains.size) continue;
+    const sc = tv.d.scale || 1;
+    if (Math.hypot(tv.d.x - me.pos.x, tv.d.z - me.pos.z) > reach + 1.4 * sc) continue;
+    for (const sv of tv.stains.values()) {
+      if (sv.dead) continue;
+      _v.subVectors(sv.wp, _v2);
+      const t = _v.dot(_dir);
+      if (t < 0) continue;
+      const d2 = _v.lengthSq() - t * t, r = sv.r * 1.5;
+      if (d2 > r * r) continue;
+      if (_head.distanceTo(sv.wp) > reach) continue;
+      if (t < bestT) { bestT = t; best = [tv, sv]; }
+    }
+  }
+  return best;
+}
+function aimToilet() {
+  camera.getWorldDirection(_dir);
+  _head.set(me.pos.x, me.pos.y + 1.62, me.pos.z);
+  for (const tv of G.toilets.values()) {
+    _v.set(tv.d.x, 0.5 * (tv.d.scale || 1), tv.d.z).sub(_head);
+    const d = _v.length();
+    if (d < 2.3 * (tv.d.scale || 1) && _v.normalize().dot(_dir) > 0.88) return tv;
+  }
+  return null;
+}
+function applyHit(tv, sv, dmg, quiet) {
+  dmg = Math.min(dmg, sv.hp);
+  if (!(dmg > 0)) return;
+  sv.hp -= dmg;
+  sv.hitT = 0.15; sv.myT = G.time;
+  if (sv.hp <= sv.mhp * 1e-3) dmg += sv.mhp * 0.01;
+  G.hitQ.push([tv.id, sv.sid, dmg]);
+  if (sv.hp <= sv.mhp * 1e-3) {
+    sv.dead = true; sv.deadT = G.time; sv.m.visible = false;
+    burst(sv.wp, STAIN[sv.k].col, quiet ? 6 : 14, 2, 0.04);
+    if (!quiet) { AU.squish(sv.wp); AU.pop(sv.wp); }
+    S.st.stains++;
+  }
+}
+function stroke() {
+  const st = stats();
+  me.stab = 1;
+  me.lastStroke = G.time;
+  const hit = aimStain();
+  G.aim = hit;
+  if (!hit) {
+    const tv = aimToilet();
+    if (tv) { AU.tink(); camera.getWorldDirection(_dir); _v.copy(camera.position).addScaledVector(_dir, 1.2); burst(_v, 0xffffff, 2, 0.8, 0.015, 0.3); }
+    else AU.whoosh();
+    return;
+  }
+  const [tv, sv] = hit;
+  const stinkF = 1 - 0.35 * G.stink;
+  let dmg = st.power * stinkF;
+  const crit = Math.random() < st.crit;
+  if (crit) dmg *= st.critMult;
+  if (Math.random() < st.double) dmg *= 2;
+  const wp = sv.wp.clone();
+  applyHit(tv, sv, dmg);
+  const splashAll = crit && PL('splash');
+  if (st.splash > 0 || splashAll) {
+    const rad = (splashAll ? 0.6 : 0.28) * (tv.d.scale || 1);
+    for (const o of tv.stains.values()) if (o !== sv && !o.dead && o.wp.distanceTo(wp) < rad) applyHit(tv, o, dmg * (splashAll ? 1 : st.splash), true);
+  }
+  burst(wp, STAIN[sv.k].col, crit ? 9 : 4, 1.6, 0.025, 0.5, 1);
+  AU.scrape(FORKS[S.fork].metal, null);
+  if (crit) { AU.crit(); popup('КРИТ ×3', wp.clone().setY(wp.y + 0.2), 'crit', 0.7); me.shake = Math.max(me.shake, 0.12); }
+}
+function poke() {
+  if (me.pokeCD > 0) return;
+  me.pokeCD = 0.45; me.stab = 1.8;
+  AU.whoosh();
+  const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
+  let best = null, bd = 2.2;
+  const test = (x, z, kind, id) => {
+    const dx = x - me.pos.x, dz = z - me.pos.z, d = Math.hypot(dx, dz);
+    if (d < bd && d > 0.01 && (dx * fx + dz * fz) / d > 0.6) { bd = d; best = { kind, id, x, z }; }
+  };
+  for (const [id, o] of G.others) test(o.pos.x, o.pos.z, 'p', id);
+  for (const [id, n] of G.npcs) test(n.av.g.position.x, n.av.g.position.z, 'n', id);
+  if (!best) return;
+  _v.set(best.x, 1.1, best.z);
+  AU.bonk(_v);
+  burst(_v, 0xffffff, 6, 1.5, 0.03, 0.4);
+  if (best.kind === 'p') NET.sendToHost({ t: 'push', tgt: best.id, v: [fx * 7, 3.5, fz * 7] });
+  else { NET.sendToHost({ t: 'npoke', nid: best.id, v: [fx * 6, fz * 6] }); S.st.pokes++; checkAch(); }
+}
+function throwRoll() {
+  if (me.throwCD > 0) return;
+  me.throwCD = 0.55;
+  camera.getWorldDirection(_dir);
+  const p = new THREE.Vector3(me.pos.x, me.pos.y + 1.45, me.pos.z).addScaledVector(_dir, 0.45);
+  const v = _dir.clone().multiplyScalar(13).add(new THREE.Vector3(me.vel.x * 0.5, 2.2, me.vel.z * 0.5));
+  spawnRoll(p, v, G.myId);
+  NET.sendToHost({ t: 'tp', p: [p.x, p.y, p.z].map((x) => +x.toFixed(2)), v: [v.x, v.y, v.z].map((x) => +x.toFixed(2)) });
+  AU.throwS();
+  me.stab = 1.2;
+}
+function spawnRoll(p, v, owner) {
+  const g = buildRoll();
+  scene.add(g);
+  G.rolls.push({ g, p: p.clone(), v: v.clone(), owner, life: 4, spin: rand(9, 15), hit: false });
+  if (G.rolls.length > 30) { const r = G.rolls.shift(); scene.remove(r.g); }
+}
+function updRolls(dt) {
+  const W = G.lay.W, D = G.lay.D;
+  for (let i = G.rolls.length - 1; i >= 0; i--) {
+    const r = G.rolls[i];
+    r.life -= dt;
+    if (r.life <= 0) { scene.remove(r.g); G.rolls.splice(i, 1); continue; }
+    r.v.y -= 14 * dt;
+    r.p.addScaledVector(r.v, dt);
+    if (r.p.y < 0.06) { r.p.y = 0.06; r.v.y *= -0.4; r.v.x *= 0.75; r.v.z *= 0.75; r.spin *= 0.7; }
+    if (Math.abs(r.p.x) > W / 2 - 0.06) { r.p.x = Math.sign(r.p.x) * (W / 2 - 0.06); r.v.x *= -0.5; }
+    if (Math.abs(r.p.z) > D / 2 - 0.06) { r.p.z = Math.sign(r.p.z) * (D / 2 - 0.06); r.v.z *= -0.5; }
+    if (r.p.y < 1.9) for (const c of colliders()) {
+      if (r.p.x > c.x0 && r.p.x < c.x1 && r.p.z > c.z0 && r.p.z < c.z1) { r.p.addScaledVector(r.v, -dt); r.v.x *= -0.45; r.v.z *= -0.45; break; }
+    }
+    r.g.position.copy(r.p);
+    r.g.rotation.x += r.spin * dt; r.g.rotation.z += r.spin * 0.6 * dt;
+    if (r.owner !== G.myId || r.hit) continue;
+    const pw = 1 + 0.5 * PL('throw');
+    for (const [id, o] of G.others) {
+      if (Math.hypot(r.p.x - o.pos.x, r.p.z - o.pos.z) < 0.5 && r.p.y > o.pos.y + 0.1 && r.p.y < o.pos.y + 1.9) {
+        r.hit = true;
+        NET.sendToHost({ t: 'push', tgt: id, v: [r.v.x * 0.45 * pw, 3, r.v.z * 0.45 * pw] });
+        S.st.tp++; AU.bonk(r.p); popup('ПОПАЛ!', r.p.clone().setY(r.p.y + 0.3), 'crit', 0.8);
+        r.v.multiplyScalar(-0.25); checkAch(); break;
+      }
+    }
+    if (r.hit) continue;
+    for (const [id, n] of G.npcs) {
+      const np = n.av.g.position;
+      if (Math.hypot(r.p.x - np.x, r.p.z - np.z) < 0.5 && r.p.y < 1.9) {
+        r.hit = true;
+        NET.sendToHost({ t: 'npoke', nid: id, v: [r.v.x * 0.4 * pw, r.v.z * 0.4 * pw] });
+        S.st.tp++; S.st.pokes++; AU.bonk(r.p);
+        r.v.multiplyScalar(-0.25); checkAch(); break;
+      }
+    }
+    if (r.hit || !PL('throw')) continue;
+    for (const tv of G.toilets.values()) for (const sv of tv.stains.values()) {
+      if (!sv.dead && sv.wp.distanceTo(r.p) < 0.3 * (tv.d.scale || 1)) { applyHit(tv, sv, stats().power * 4 * PL('throw')); r.hit = true; break; }
+    }
+  }
+}
+
+// ============================================================ movement & collisions
+function colliders() {
+  const c = G.room ? G.room.col : [];
+  const b = G.toilets.get(BOSS_ID);
+  return b && b.col ? c.concat([b.col]) : c;
+}
+function collide(p, r) {
+  const W = G.lay.W, D = G.lay.D;
+  p.x = clamp(p.x, -W / 2 + r, W / 2 - r);
+  p.z = clamp(p.z, -D / 2 + r, D / 2 - r);
+  for (const c of colliders()) {
+    const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1);
+    const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-9) { const d = Math.sqrt(d2); p.x += (dx / d) * (r - d); p.z += (dz / d) * (r - d); }
+    else {
+      const l = p.x - c.x0, rr = c.x1 - p.x, t = p.z - c.z0, bb = c.z1 - p.z, m = Math.min(l, rr, t, bb);
+      if (m === l) p.x = c.x0 - r; else if (m === rr) p.x = c.x1 + r; else if (m === t) p.z = c.z0 - r; else p.z = c.z1 + r;
+    }
+  }
+}
+function onPuddle() {
+  for (const tv of G.toilets.values()) {
+    if (Math.abs(tv.d.x - me.pos.x) > 1.5 || Math.abs(tv.d.z - me.pos.z) > 1.5) continue;
+    for (const sv of tv.stains.values()) if (!sv.dead && sv.k === 'pee' && sv.wp.y < 0.05 && Math.hypot(sv.wp.x - me.pos.x, sv.wp.z - me.pos.z) < sv.s * 1.4 + 0.15) return true;
+  }
+  return false;
+}
+function movePlayer(dt) {
+  const st = stats();
+  const can = G.mode === 'play' && !G.chatOpen && !G.pauseOpen && !G.cerOpen;
+  let ix = 0, iz = 0;
+  if (can) {
+    ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+    if (G.freeLook) me.yaw += ((keys.KeyE ? -1 : 0) + (keys.KeyQ ? 1 : 0)) * 2.4 * dt;
+  }
+  const il = Math.hypot(ix, iz) || 1; ix /= il; iz /= il;
+  const s = Math.sin(me.yaw), c = Math.cos(me.yaw);
+  const wx = ix * c + iz * s, wz = -ix * s + iz * c;
+  const speed = st.speed * (keys.ShiftLeft || keys.ShiftRight ? 1.3 : 1) * (G.adren > 0 ? 1 + 0.15 * PL('adren') : 1);
+  const slip = !PL('slip') && (G.flood > 0 || onPuddle());
+  const acc = slip ? 1.4 : 14;
+  me.vel.x += (wx * speed - me.vel.x) * Math.min(1, acc * dt);
+  me.vel.z += (wz * speed - me.vel.z) * Math.min(1, acc * dt);
+  if (!me.ground) me.vel.y -= 22 * dt;
+  const kf = Math.pow(slip ? 0.5 : 0.04, dt);
+  me.kb.x *= kf; me.kb.z *= kf;
+  me.pos.x += (me.vel.x + me.kb.x) * dt;
+  me.pos.z += (me.vel.z + me.kb.z) * dt;
+  me.pos.y += me.vel.y * dt;
+  if (me.pos.y <= 0) { if (!me.ground && me.vel.y < -3) AU.step(null); me.pos.y = 0; me.vel.y = 0; me.ground = true; }
+  collide(me.pos, 0.33);
+  for (const o of G.others.values()) {
+    const dx = me.pos.x - o.pos.x, dz = me.pos.z - o.pos.z, d = Math.hypot(dx, dz);
+    if (d < 0.6 && d > 0.001) { me.pos.x += (dx / d) * (0.6 - d) * 0.5; me.pos.z += (dz / d) * (0.6 - d) * 0.5; }
+  }
+  const hs = Math.hypot(me.vel.x, me.vel.z);
+  if (me.ground && hs > 0.5) {
+    me.bob += dt * hs * 2.2;
+    me.stepT -= dt * hs;
+    if (me.stepT <= 0) { me.stepT = 1.6; AU.step(null); }
+  }
+}
+function updateCamera(dt) {
+  const hs = Math.hypot(me.vel.x, me.vel.z);
+  const bob = me.ground ? Math.sin(me.bob * 2) * 0.035 * Math.min(1, hs / 4) : 0;
+  me.shake = Math.max(0, me.shake - dt);
+  const sh = me.shake * 0.12;
+  const wob = G.stink * 0.05 * Math.sin(G.time * 1.7);
+  camera.rotation.set(me.pitch + rand(-sh, sh), me.yaw + rand(-sh, sh), wob);
+  if (!G.third) camera.position.set(me.pos.x, me.pos.y + 1.62 + bob, me.pos.z);
+  else {
+    const back = 3.1, side = 0.55;
+    camera.position.set(me.pos.x + Math.sin(me.yaw) * back * Math.cos(me.pitch) + Math.cos(me.yaw) * side, me.pos.y + 1.95 - Math.sin(me.pitch) * back, me.pos.z + Math.cos(me.yaw) * back * Math.cos(me.pitch) - Math.sin(me.yaw) * side);
+    const W = G.lay.W, D = G.lay.D;
+    camera.position.x = clamp(camera.position.x, -W / 2 + 0.15, W / 2 - 0.15);
+    camera.position.z = clamp(camera.position.z, -D / 2 + 0.15, D / 2 - 0.15);
+    camera.position.y = clamp(camera.position.y, 0.3, LOCS[G.loc].outdoor ? 9 : 3.0);
+  }
+  camera.updateMatrixWorld();
+}
+function updateViewmodel(dt) {
+  setViewFork(S.fork);
+  const st = stats();
+  me.stab = Math.max(0, me.stab - dt * Math.max(6, st.rate * 1.6));
+  const k = Math.min(1, me.stab);
+  const big = me.stab > 1 ? me.stab - 1 : 0;
+  const hs = Math.hypot(me.vel.x, me.vel.z);
+  const sway = Math.sin(me.bob) * 0.012 * Math.min(1, hs / 4);
+  vmRig.scale.setScalar(0.6);
+  vmRig.position.set(0.19 - k * 0.06 + sway, -0.2 + k * 0.05 + Math.abs(sway), -0.44 - k * 0.13 - big * 0.18);
+  vmRig.rotation.set(0.38 - k * 0.32, 0.2 - k * 0.12, me.wave > 0 ? G.time * 14 : -0.12 + k * 0.2);
+  if (vmFork && FORKS[S.fork].golden) vmFork.children.forEach((c) => { if (c.material && c.material.emissive) c.material.emissiveIntensity = 1 + Math.sin(G.time * 4) * 0.6; });
+}
+
+// ============================================================ fork-bots (owned by this client)
+function syncBots() {
+  const n = stats().bots;
+  while (myBots.length < n) {
+    const g = buildBot(S.color);
+    scene.add(g);
+    myBots.push({ g, x: rand(-1, 1), z: G.lay ? G.lay.D / 2 - 1 : 0, ry: Math.PI, tid: null, path: [], scrT: 0, idle: 0 });
+  }
+  while (myBots.length > n) scene.remove(myBots.pop().g);
+}
+function updBots(dt) {
+  syncBots();
+  if (!myBots.length) return;
+  const st = stats();
+  const claim = new Map();
+  for (const b of myBots) if (b.tid != null) claim.set(b.tid, (claim.get(b.tid) || 0) + 1);
+  for (const b of myBots) {
+    let tv = b.tid != null ? G.toilets.get(b.tid) : null;
+    if (tv && !aliveStains(tv)) { claim.set(b.tid, (claim.get(b.tid) || 1) - 1); tv = null; b.tid = null; }
+    if (!tv) {
+      b.idle -= dt;
+      if (b.idle <= 0) {
+        b.idle = 0.4;
+        let best = null, bs = 1e9;
+        for (const t of G.toilets.values()) {
+          if (!aliveStains(t)) continue;
+          const sc = Math.hypot(t.d.x - b.x, t.d.z - b.z) + (claim.get(t.id) || 0) * 4 + (t.boss ? -3 : 0);
+          if (sc < bs) { bs = sc; best = t; }
+        }
+        if (best) {
+          tv = best; b.tid = best.id; claim.set(best.id, (claim.get(best.id) || 0) + 1);
+          const d = best.d, fx = Math.sin(d.rot), fz = Math.cos(d.rot), sc = d.scale || 1;
+          const side = Math.abs(d.rot) > 0.1;
+          const off = (claim.get(best.id) - 1) * 0.35;
+          b.path = [side ? [d.x + fx * 2.1, d.z] : [d.x, d.z + 2.1], [d.x + fx * 0.62 * sc + (side ? 0 : off), d.z + fz * 0.62 * sc + (side ? off : 0)]];
+          if (best.boss) b.path = [[d.x + rand(-1.2, 1.2), d.z + 1.4 * sc]];
+        }
+      }
+    }
+    const arm = b.g.userData.arm;
+    if (b.path.length) {
+      const [tx, tz] = b.path[0];
+      const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), sp = st.botSpeed;
+      if (d < sp * dt + 0.03) { b.x = tx; b.z = tz; b.path.shift(); }
+      else { b.x += (dx / d) * sp * dt; b.z += (dz / d) * sp * dt; b.ry = Math.atan2(dx, dz); }
+      arm.rotation.x = -0.5; arm.scale.z = 1;
+    } else if (tv) {
+      b.ry = Math.atan2(tv.d.x - b.x, tv.d.z - b.z);
+      arm.rotation.x = -0.9 + Math.sin(G.time * 26) * 0.25; arm.scale.z = 1.4 + Math.sin(G.time * 26) * 0.2;
+      b.scrT -= dt;
+      if (b.scrT <= 0) {
+        b.scrT = 0.25;
+        const alive = [...tv.stains.values()].filter((s) => !s.dead);
+        if (alive.length) {
+          const sv = pick(alive);
+          applyHit(tv, sv, st.botDps * 0.25, true);
+          burst(sv.wp, STAIN[sv.k].col, 2, 1, 0.02, 0.35);
+          if (Math.random() < 0.3) AU.scrape(0.5, sv.wp);
+        }
+      }
+    }
+    b.g.position.set(b.x, 0, b.z);
+    b.g.rotation.y = b.ry;
+  }
+}
+
+// ============================================================ other players & visitors
+function makeOther(id, name, color) {
+  const av = buildAvatar({ shirt: 0xe8eef8, pants: new THREE.Color(color || '#ff2e88').getHex(), skin: 0xf1c27d, glove: 0xffd21f, player: true });
+  scene.add(av.g);
+  const o = { id, name, color, av, pos: new THREE.Vector3(0, 0, 0), tgt: new THREE.Vector3(), ry: 0, sc: 0, e: 0, lvl: 1, tc: 0, bots: [], botViews: [], label: makeLabel('', name), first: true, move: 0 };
+  return o;
+}
+function removeOther(id) {
+  const o = G.others.get(id);
+  if (!o) return;
+  scene.remove(o.av.g);
+  for (const b of o.botViews) scene.remove(b);
+  removeLabel(o.label);
+  G.others.delete(id);
+}
+function onPlayers(list) {
+  const seen = new Set();
+  for (const a of list) {
+    const [id, name, color, hat, fork, lvl, x, y, z, ry, , sc, bots, e, tc] = a;
+    if (id === G.myId) continue;
+    seen.add(id);
+    let o = G.others.get(id);
+    if (!o || o.color !== color) { if (o) removeOther(id); o = makeOther(id, name, color); G.others.set(id, o); }
+    o.name = String(name || '?').slice(0, 16); o.lvl = lvl | 0; o.tc = tc | 0;
+    o.label.nm.textContent = o.name + ' · ' + o.lvl;
+    if (Number.isFinite(x)) { o.tgt.set(x, y || 0, z); if (o.first) { o.pos.copy(o.tgt); o.first = false; } }
+    o.ry = +ry || 0; o.sc = sc; o.e = e;
+    o.bots = Array.isArray(bots) ? bots.slice(0, 12) : [];
+    setAvatarHat(o.av, HATS.some((h) => h.id === hat) ? hat : 'none');
+    setAvatarFork(o.av, FORKS[fork] ? fork : 0);
+  }
+  for (const id of [...G.others.keys()]) if (!seen.has(id)) removeOther(id);
+}
+function updOthers(dt) {
+  const k = 1 - Math.exp(-dt * 12);
+  for (const o of G.others.values()) {
+    const before = _v.copy(o.pos);
+    const px = before.x, pz = before.z;
+    o.pos.lerp(o.tgt, k);
+    const sp = Math.hypot(o.pos.x - px, o.pos.z - pz) / Math.max(dt, 1e-4);
+    o.move = lerp(o.move, clamp(sp / 4, 0, 1), 0.2);
+    o.av.g.position.copy(o.pos);
+    o.av.g.rotation.y = o.ry + Math.PI;
+    poseAvatar(o.av, { move: o.move, scrub: !!o.sc, wave: !!o.e }, G.time + o.id.length, dt);
+    if (o.av.fork === GOLD_IDX && Math.random() < 0.3) { _v2.set(0, 0, 0); o.av.forkSlot.getWorldPosition(_v2); PFX.spawn(_v2.x, _v2.y, _v2.z, rand(-0.3, 0.3), rand(0.3, 1), rand(-0.3, 0.3), 0xffd54a, 0.025, 0.6, -0.5); }
+    _v2.set(o.pos.x, o.pos.y + 2.15, o.pos.z);
+    placeLabel(o.label, _v2, 40, dt);
+    while (o.botViews.length < o.bots.length) { const g = buildBot(o.color); scene.add(g); o.botViews.push(g); }
+    while (o.botViews.length > o.bots.length) scene.remove(o.botViews.pop());
+    o.bots.forEach((b, i) => {
+      const g = o.botViews[i];
+      g.position.x = lerp(g.position.x, +b[0] || 0, k); g.position.z = lerp(g.position.z, +b[1] || 0, k);
+      g.rotation.y = +b[2] || 0;
+      const arm = g.userData.arm;
+      if (b[3]) { arm.rotation.x = -0.9 + Math.sin(G.time * 26 + i) * 0.25; arm.scale.z = 1.4; } else { arm.rotation.x = -0.5; arm.scale.z = 1; }
+    });
+  }
+}
+function makeNpc(id, seed, x, z) {
+  const r = rng32(seed);
+  const name = NPC_NAMES[Math.floor(r() * NPC_NAMES.length)];
+  const shirt = new THREE.Color().setHSL(r(), 0.55 + r() * 0.3, 0.45 + r() * 0.15).getHex();
+  const pants = new THREE.Color().setHSL(r(), 0.3, 0.2 + r() * 0.2).getHex();
+  const skin = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac][Math.floor(r() * 5)];
+  const av = buildAvatar({ shirt, pants, skin, glove: skin, hair: Math.floor(r() * 6) });
+  const fat = 1 + r() * 0.35;
+  av.torso.scale.set(fat, 1, fat);
+  av.g.scale.setScalar(0.92 + r() * 0.16);
+  av.g.position.set(x, 0, z);
+  scene.add(av.g);
+  const n = { id, av, label: makeLabel('npc', name), tx: x, tz: z, try: 0, st: 0, move: 0, seed, voice: 180 + r() * 220 };
+  G.npcs.set(id, n);
+  return n;
+}
+function onNpcs(list) {
+  const seen = new Set();
+  for (const [id, seed, x, z, ry, st] of list) {
+    seen.add(id);
+    let n = G.npcs.get(id);
+    if (!n) n = makeNpc(id, seed, x, z);
+    n.tx = x; n.tz = z; n.try = ry; n.st = st;
+  }
+  for (const [id, n] of G.npcs) if (!seen.has(id)) { scene.remove(n.av.g); removeLabel(n.label); G.npcs.delete(id); }
+}
+function updNpcs(dt) {
+  const k = 1 - Math.exp(-dt * 10);
+  for (const n of G.npcs.values()) {
+    const p = n.av.g.position;
+    const px = p.x, pz = p.z;
+    p.x = lerp(p.x, n.tx, k); p.z = lerp(p.z, n.tz, k);
+    let dr = n.try - n.av.g.rotation.y;
+    dr = ((dr + Math.PI) % TAU + TAU) % TAU - Math.PI;
+    n.av.g.rotation.y += dr * Math.min(1, dt * 10);
+    const sp = Math.hypot(p.x - px, p.z - pz) / Math.max(dt, 1e-4);
+    n.move = lerp(n.move, clamp(sp / 2.2, 0, 1), 0.2);
+    poseAvatar(n.av, { move: n.move, sit: n.st === 1, shake: n.st === 1 }, G.time + n.seed % 100, dt);
+    if (n.st === 1 && Math.random() < dt * 3) stinkPuff(_v.set(p.x, 0.9, p.z));
+    _v2.set(p.x, 2.0 * n.av.g.scale.y + (n.st === 1 ? -0.3 : 0), p.z);
+    placeLabel(n.label, _v2, 16, dt);
+  }
+}
+
+// ============================================================ messages from host
+function onFx(m) {
+  const p = Array.isArray(m.p) ? _v.set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0).clone() : null;
+  if (m.k === 'fart' && p) { setTimeout(() => { AU.fart(p); for (let i = 0; i < 10; i++) stinkPuff(p, true); }, rand(500, 1300)); }
+  else if (m.k === 'flush' && p && m.from !== G.myId) AU.flush(p, 0.7);
+  else if (m.k === 'wave' && m.from !== G.myId) { const o = G.others.get(m.from); if (o) AU.babble(o.pos.clone().setY(1.6), 4, 320); }
+}
+function onSay(m) {
+  const n = G.npcs.get(m.nid);
+  const arr = m.k === 0 ? SAY_IN : m.k === 1 ? SAY_OUT : SAY_POKE;
+  const txt = arr[m.i];
+  if (!n || !txt) return;
+  labelSay(n.label, txt, 3);
+  AU.babble(n.av.g.position.clone().setY(1.6), Math.min(8, 2 + (txt.length >> 2)), n.voice);
+}
+function onKb(v) {
+  if (!Array.isArray(v)) return;
+  me.kb.x += clamp(+v[0] || 0, -15, 15); me.kb.z += clamp(+v[2] || 0, -15, 15);
+  me.vel.y = Math.max(me.vel.y, clamp(+v[1] || 0, 0, 8)); me.ground = false;
+  me.shake = 0.35;
+  AU.ouch();
+}
+function setEvent(k, d, silent) {
+  if (k === 'end' || k === 'boss_win' || k === 'boss_fail') {
+    if (k === 'boss_fail') { banner('ПОТОП!', 'Засор века победил. Осторожно, скользко'); G.flood = 12; AU.flush(camera.position.clone(), 1); }
+    if (k === 'boss_win') { const tv = G.toilets.get(BOSS_ID); if (tv) tv.sink = true; }
+    if (k === 'boss_fail') { const tv = G.toilets.get(BOSS_ID); if (tv) { for (const sv of tv.stains.values()) tv.g.remove(sv.m); tv.stains.clear(); tv.sink = true; } }
+    G.event = null;
+    return;
+  }
+  const E = EVENTS[k];
+  if (!E) return;
+  G.event = { k, end: G.time + d };
+  if (!silent) { banner(E.name, E.desc, k === 'goldrush' ? 'gold' : ''); if (k === 'boss') AU.siren(); else AU.notify(); }
+}
+function onAnn(m) {
+  if (m.from === G.myId) return;
+  const name = String(m.name || 'Кто-то').slice(0, 16);
+  if (m.k === 'gold') { banner(name.toUpperCase() + ' ПОЛУЧИЛ ЗОЛОТУЮ ВИЛКУ', 'Почтите минутой молчания все 10 000 унитазов', 'gold'); AU.choir(); }
+  else if (m.k === 'lvl') feed(name + ' достиг ' + (m.v | 0) + ' уровня');
+  else if (m.k === 'mile') feed(name + ' почистил ' + fmt(m.v) + ' унитазов!', 'gold');
+}
+function onHostLost(why) {
+  if (NET.mode !== 'client') return;
+  NET.leave();
+  feed((why || 'Связь с хостом потеряна') + ' — продолжаешь один', 'pink');
+  for (const id of [...G.others.keys()]) removeOther(id);
+  startLocal(G.loc);
+}
+function startLocal(loc) {
+  NET.server = new Server(loc);
+  G.myId = 'H';
+  NET.sendToHost({ t: 'hi', s: myState() });
+}
+function clientHandle(m) {
+  if (!m || typeof m.t !== 'string') return;
+  G.lastHost = G.time;
+  if (m.t !== 'ps' && m.t !== 'np' && m.t !== 'th') { (G.log || (G.log = [])).push([+G.time.toFixed(2), m.t]); if (G.log.length > 40) G.log.shift(); }
+  switch (m.t) {
+    case 'wel': G.myId = m.id; loadWorld(m); break;
+    case 'loc': loadWorld(m); feed('Локация: ' + LOCS[m.loc].name, 'gold'); break;
+    case 'tsp': { const tv = G.toilets.get(m.tid); if (tv && Array.isArray(m.st)) setStains(tv, m.st); break; }
+    case 'th': if (Array.isArray(m.u)) onTh(m.u); break;
+    case 'cl': onCleaned(m); break;
+    case 'ps': if (Array.isArray(m.p)) onPlayers(m.p); break;
+    case 'np': if (Array.isArray(m.n)) onNpcs(m.n); break;
+    case 'ev': setEvent(m.k, +m.d || 0); break;
+    case 'addT': if (m.d) addToilet(m.d, []); break;
+    case 'rmT': removeToilet(m.id); break;
+    case 'kb': onKb(m.v); break;
+    case 'chat': addChat(m.name, m.m, m.from); break;
+    case 'tp': if (m.from !== G.myId) spawnRoll(new THREE.Vector3().fromArray(m.p), new THREE.Vector3().fromArray(m.v), m.from); break;
+    case 'say': onSay(m); break;
+    case 'fx': onFx(m); break;
+    case 'ann': onAnn(m); break;
+    case 'join': if (m.id !== G.myId) { feed(String(m.name).slice(0, 16) + ' зашёл в сортир', 'pink'); AU.notify(); } break;
+    case 'left': feed(String(m.name).slice(0, 16) + ' ушёл'); removeOther(m.id); break;
+    case 'full': setNetMsg('Комната заполнена (8 игроков)', 'err'); break;
+  }
+}
+function myState() {
+  const st = stats();
+  return {
+    n: S.name, c: S.color, h: S.hat, f: S.fork, l: S.level,
+    x: +me.pos.x.toFixed(2), y: +me.pos.y.toFixed(2), z: +me.pos.z.toFixed(2), ry: +me.yaw.toFixed(2), rx: +me.pitch.toFixed(2),
+    sc: me.scrub ? 1 : 0, b: myBots.map((b) => [+b.x.toFixed(2), +b.z.toFixed(2), +b.ry.toFixed(2), b.path.length ? 0 : b.tid != null ? 1 : 0]),
+    e: me.wave > 0 ? 1 : 0, tc: S.toilets, dps: Math.round(myDps()), gm: st.goldMult,
+  };
+}
+
+// ============================================================ per-frame client update
+function updToilets(dt) {
+  for (const tv of G.toilets.values()) {
+    if (tv.boss) {
+      if (tv.sink) { tv.rise = Math.max(0, tv.rise - dt * 0.8); if (tv.rise <= 0 && !G.toilets.has(-1)) { /* removed by host */ } }
+      else tv.rise = Math.min(1, tv.rise + dt * 0.7);
+      tv.g.position.y = -2.2 * (1 - tv.rise) + (tv.rise < 1 ? Math.sin(G.time * 40) * 0.03 : 0);
+      tv.g.updateMatrixWorld(true);
+      for (const sv of tv.stains.values()) sv.m.getWorldPosition(sv.wp);
+      if (tv.rise < 1 && Math.random() < 0.5) burst(_v.set(tv.d.x + rand(-1.5, 1.5), 0.05, tv.d.z + rand(-1.5, 1.5)), 0x8a6a3c, 2, 1.5, 0.06, 0.6);
+    }
+    if (tv.shine > 0) { tv.shine -= dt; }
+    const alive = aliveStains(tv);
+    if (alive) {
+      tv.puffT -= dt * Math.min(3, alive * 0.5);
+      if (tv.puffT <= 0) { tv.puffT = rand(0.6, 1.4); stinkPuff(_v.set(tv.d.x, 0.55 * (tv.d.scale || 1), tv.d.z)); }
+    }
+    for (const sv of tv.stains.values()) {
+      if (sv.dead) continue;
+      sv.grow = Math.min(1, sv.grow + dt * 4);
+      sv.hitT = Math.max(0, sv.hitT - dt);
+      const f = (0.35 + 0.65 * clamp(sv.hp / sv.mhp, 0, 1)) * (sv.grow < 1 ? 1.2 * Math.sin(sv.grow * Math.PI * 0.85) + 0.0001 : 1);
+      const wob = sv.hitT > 0 ? 1 + Math.sin(sv.hitT * 80) * 0.18 : 1;
+      const b = sv.m.userData.base;
+      sv.m.scale.set(b.x * f * wob, b.y * f / wob, b.z * f * wob);
+      if (sv.k === 'gold' && Math.random() < dt * 4) PFX.spawn(sv.wp.x + rand(-0.05, 0.05), sv.wp.y + 0.05, sv.wp.z + rand(-0.05, 0.05), 0, 0.6, 0, 0xffe066, 0.02, 0.6, -0.3);
+    }
+  }
+}
+function updStink(dt) {
+  let ex = 0;
+  for (const tv of G.toilets.values()) {
+    const alive = aliveStains(tv);
+    if (!alive) continue;
+    const sc = tv.d.scale || 1;
+    const d = Math.hypot(tv.d.x - me.pos.x, tv.d.z - me.pos.z) / sc;
+    if (d < 2.6) ex = Math.max(ex, Math.min(1, alive * 0.14) * (1 - d / 2.6));
+  }
+  for (const n of G.npcs.values()) if (n.st === 1) { const d = n.av.g.position.distanceTo(me.pos); if (d < 2.4) ex = Math.max(ex, 0.8 * (1 - d / 2.4)); }
+  ex *= 1 - stats().stinkRes;
+  G.stink = lerp(G.stink, ex, Math.min(1, dt * 2.5));
+}
+function updMarks() {
+  const on = PL('nose') > 0 && G.mode === 'play';
+  for (const tv of G.toilets.values()) {
+    let mk = G.marks.get(tv.id);
+    const show = on && aliveStains(tv) > 0 && Math.hypot(tv.d.x - me.pos.x, tv.d.z - me.pos.z) > 3;
+    if (!show) { if (mk) mk.style.display = 'none'; continue; }
+    if (!mk) { mk = document.createElement('div'); mk.className = 'mark'; LAB_EL.appendChild(mk); G.marks.set(tv.id, mk); }
+    _lp.set(tv.d.x, 1.2 * (tv.d.scale || 1), tv.d.z).project(camera);
+    if (_lp.z > 1) { mk.style.display = 'none'; continue; }
+    mk.style.display = '';
+    mk.style.transform = `translate(${((_lp.x * 0.5 + 0.5) * innerWidth).toFixed(0)}px,${((-_lp.y * 0.5 + 0.5) * innerHeight).toFixed(0)}px) translate(-50%,-50%) rotate(45deg)`;
+  }
+}
+function clientUpdate(dt) {
+  if (!G.lay) return;
+  if (G.room) animateRoom(G.room, G.time);
+  if (G.mode === 'play') {
+    movePlayer(dt);
+    me.pokeCD -= dt; me.throwCD -= dt; me.wave = Math.max(0, me.wave - dt);
+    G.adren = Math.max(0, G.adren - dt);
+    G.comboT = Math.max(0, G.comboT - dt);
+    if (G.comboT <= 0) G.combo = 0;
+    const active = me.scrub && (G.locked || G.freeLook) && !G.pauseOpen && !G.chatOpen && !G.cerOpen;
+    if (active) {
+      me.strokeT += dt * stats().rate * (1 - 0.35 * G.stink);
+      let n = 0;
+      while (me.strokeT >= 1 && n++ < 5) { me.strokeT -= 1; stroke(); }
+    } else me.strokeT = Math.min(me.strokeT, 1);
+    if (!active || Math.random() < 0.3) G.aim = aimStain();
+    updateCamera(dt);
+    updateViewmodel(dt);
+    updBots(dt);
+    updStink(dt);
+    if (me.av) {
+      me.av.g.visible = G.third;
+      me.av.g.position.copy(me.pos); me.av.g.rotation.y = me.yaw + Math.PI;
+      setAvatarHat(me.av, S.hat); setAvatarFork(me.av, S.fork);
+      poseAvatar(me.av, { move: clamp(Math.hypot(me.vel.x, me.vel.z) / 4, 0, 1), scrub: active, wave: me.wave > 0 }, G.time, dt);
+    }
+    if (FORKS[S.fork].golden && Math.random() < 0.4 && G.third && me.av) { me.av.forkSlot.getWorldPosition(_v2); PFX.spawn(_v2.x, _v2.y, _v2.z, rand(-0.3, 0.3), rand(0.3, 1), rand(-0.3, 0.3), 0xffd54a, 0.025, 0.6, -0.5); }
+    G.stT -= dt;
+    if (G.stT <= 0) { G.stT = 1 / 12; NET.sendToHost({ t: 'st', s: myState() }); }
+    G.hitT -= dt;
+    if (G.hitT <= 0 && G.hitQ.length) { G.hitT = 0.08; NET.sendToHost({ t: 'hit', h: G.hitQ.splice(0) }); }
+    if (NET.mode === 'client' && G.time - G.lastHost > 10) onHostLost('Хост не отвечает');
+  } else {
+    // menu: slow orbit around the room
+    const t = G.time * 0.08, R = Math.min(G.lay.W, G.lay.D) * 0.32;
+    camera.position.set(Math.sin(t) * R, 2.2 + Math.sin(t * 2) * 0.2, Math.cos(t) * R + G.lay.D * 0.12);
+    camera.lookAt(0, 0.7, -G.lay.D * 0.1);
+    camera.updateMatrixWorld();
+  }
+  updToilets(dt);
+  updOthers(dt);
+  updNpcs(dt);
+  updRolls(dt);
+  PFX.update(dt); CLOUD.update(dt);
+  updatePops(dt);
+  updMarks();
+  if (G.flood > 0) { G.flood -= dt; G.floodMesh.position.y = 0.07 * Math.min(1, G.flood / 2, (12 - G.flood) * 2); }
+  else if (G.floodMesh) G.floodMesh.position.y = -1;
+}
+
+// ============================================================ UI: feed, banner, chat
+function feed(text, cls = '') {
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = text;
+  const f = $('#feed');
+  f.appendChild(d);
+  while (f.children.length > 6) f.firstChild.remove();
+  setTimeout(() => d.remove(), 6200);
+}
+let bannerT = null;
+function banner(title, sub, cls = '') {
+  const b = $('#banner');
+  b.className = cls;
+  b.innerHTML = '';
+  const t = document.createElement('b'); t.textContent = title;
+  const s = document.createElement('span'); s.textContent = sub || '';
+  b.append(t, s);
+  void b.offsetWidth;
+  b.classList.add('show');
+  clearTimeout(bannerT);
+  bannerT = setTimeout(() => b.classList.remove('show'), 2700);
+}
+function addChat(name, text, from) {
+  const d = document.createElement('div');
+  const b = document.createElement('b');
+  const o = G.others.get(from);
+  b.textContent = String(name || '?').slice(0, 16) + ':';
+  b.style.color = from === G.myId ? S.color : o ? o.color : '#fff';
+  d.append(b, document.createTextNode(String(text).slice(0, 90)));
+  const log = $('#chatLog');
+  log.appendChild(d);
+  while (log.children.length > 8) log.firstChild.remove();
+  if (o) { labelSay(o.label, String(text).slice(0, 90), 4); AU.babble(o.pos.clone().setY(1.6), 4, 300); }
+  else if (from !== G.myId) AU.notify();
+}
+function openChat() {
+  if (G.chatOpen) return;
+  G.chatOpen = true;
+  const i = $('#chatIn');
+  i.hidden = false; i.value = '';
+  setTimeout(() => i.focus(), 0);
+  for (const k in keys) keys[k] = false;
+  me.scrub = false;
+}
+function closeChat(send) {
+  const i = $('#chatIn');
+  const txt = i.value.trim();
+  i.blur(); i.hidden = true;
+  G.chatOpen = false;
+  if (send && txt) NET.sendToHost({ t: 'chat', m: txt.slice(0, 90) });
+}
+$('#chatIn').addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); closeChat(true); }
+  else if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
+});
+function setNetMsg(t, cls = '') { const n = $('#netMsg'); n.textContent = t; n.className = 'net ' + cls; }
+
+// ============================================================ HUD
+let hudT = 0;
+function goalInfo() {
+  if (!S.forks.includes(GOLD_IDX)) return { label: 'ДО ЗОЛОТОЙ ВИЛКИ', txt: fmt(S.toilets) + ' / ' + fmt(GOLD_GOAL), f: S.toilets / GOLD_GOAL };
+  return { label: 'ДО АЛМАЗНОЙ ВИЛКИ (+0,0051%)', txt: fmt(S.toilets) + ' / ' + fmt(1e6), f: S.toilets / 1e6 };
+}
+function updateHud(force) {
+  if (!force && G.time - hudT < 0.1) return;
+  hudT = G.time;
+  const L = LOCS[G.loc];
+  $('#hCoins').textContent = fmt(S.coins);
+  G.earn = G.earn.filter((e) => G.time - e[0] < 30);
+  const rate = G.earn.reduce((a, e) => a + e[1], 0) / Math.max(5, Math.min(30, G.time));
+  $('#hSub').textContent = fmt(S.toilets) + ' ' + plural(S.toilets, 'унитаз', 'унитаза', 'унитазов') + ' · ' + fmt(rate) + ' монет/с';
+  const gi = goalInfo();
+  $('#hTop .gl span').textContent = gi.label;
+  $('#hGoal').textContent = gi.txt;
+  $('#hGoalFill').style.width = (clamp(gi.f, 0, 1) * 100).toFixed(2) + '%';
+  $('#hLoc').textContent = L.name + ' · уровень грязи ' + L.tier + (NET.mode !== 'offline' ? ' · онлайн' : '');
+  $('#hLvl').textContent = S.level;
+  $('#hTitle').textContent = titleFor(S.level);
+  $('#hXp').style.width = (clamp(S.xp / xpNeed(S.level), 0, 1) * 100).toFixed(1) + '%';
+  const room = $('#hRoom');
+  if (NET.mode !== 'offline') { room.hidden = false; room.innerHTML = 'Комната <b>' + esc(NET.code) + '</b> · ' + (G.others.size + 1) + ' ' + plural(G.others.size + 1, 'игрок', 'игрока', 'игроков'); }
+  else room.hidden = true;
+  const f = FORKS[S.fork], st = stats();
+  $('#hFork').innerHTML = esc(f.name) + '<small>' + fmt1(st.power) + ' урона × ' + fmt1(st.rate) + '/с' + (st.bots ? ' · вилкоботов: ' + st.bots : '') + '</small>';
+  $('#hForkIc').style.color = '#' + f.color.toString(16).padStart(6, '0');
+  // target
+  const tg = $('#tgt');
+  const aim = G.aim;
+  if (aim && !aim[1].dead && G.mode === 'play') {
+    tg.hidden = false;
+    $('#tName').textContent = STAIN[aim[1].k].name;
+    $('#tFill').style.width = (clamp(aim[1].hp / aim[1].mhp, 0, 1) * 100).toFixed(0) + '%';
+    $('#cross').classList.add('on');
+  } else { tg.hidden = true; $('#cross').classList.remove('on'); }
+  // combo
+  const cb = $('#combo');
+  if (G.combo >= 2) {
+    cb.hidden = false;
+    $('#cNum').textContent = '×' + G.combo;
+    $('#cTxt').textContent = G.combo >= 25 ? 'НИНДЗЯ-САНТЕХНИК' : G.combo >= 10 ? 'ФАЯНСОВЫЙ БЕРСЕРК' : 'КОМБО';
+    $('#cFill').style.width = (G.comboT / stats().comboWin * 100).toFixed(0) + '%';
+  } else cb.hidden = true;
+  // event
+  const ev = $('#hEvent'), bb = $('#boss');
+  if (G.event && G.event.k === 'boss') {
+    ev.hidden = true;
+    const tv = G.toilets.get(BOSS_ID);
+    let hp = 0, mhp = 0;
+    if (tv) for (const sv of tv.stains.values()) { hp += Math.max(0, sv.dead ? 0 : sv.hp); mhp += sv.mhp; }
+    bb.hidden = false;
+    $('#bossFill').style.width = (mhp ? (hp / mhp) * 100 : 0).toFixed(1) + '%';
+    $('#bossTxt').textContent = 'Осталось ' + Math.max(0, Math.ceil(G.event.end - G.time)) + ' с · почистите вместе, иначе потоп';
+  } else if (G.event) {
+    bb.hidden = true; ev.hidden = false;
+    const E = EVENTS[G.event.k];
+    $('#hEvName').textContent = E.name + ' · ' + Math.max(0, Math.ceil(G.event.end - G.time)) + ' с';
+    $('#hEvDesc').textContent = E.desc;
+  } else { ev.hidden = true; bb.hidden = true; }
+  $('#stink').style.opacity = (G.stink * 0.8).toFixed(2);
+  // hints for new players
+  const h = $('#hints');
+  const showHints = S.toilets < 12 && !G.chatOpen;
+  if (showHints) {
+    h.hidden = false;
+    h.innerHTML = '<kbd>ЛКМ</kbd> зажми и целься в грязь<br><kbd>WASD</kbd> ходить · <kbd>Shift</kbd> бег · <kbd>Пробел</kbd> прыжок<br><kbd>B</kbd> магазин · <kbd>F</kbd> кинуть рулон · <kbd>ПКМ</kbd> толкнуть<br><kbd>V</kbd> вид от 3-го лица · <kbd>G</kbd> помахать · <kbd>Enter</kbd> чат' + (G.freeLook ? '<br><kbd>Q</kbd>/<kbd>E</kbd> поворот (мышь не захвачена)' : '');
+  } else h.hidden = true;
+  $('#chat').style.bottom = showHints ? '120px' : '16px';
+  renderPerkOffer();
+}
+function renderScoreboard() {
+  const rows = [[G.myId, S.name, S.level, S.toilets, FORKS[S.fork].short, true]];
+  for (const o of G.others.values()) rows.push([o.id, o.name, o.lvl, o.tc, FORKS[o.av.fork] ? FORKS[o.av.fork].short : '?', false]);
+  rows.sort((a, b) => b[3] - a[3]);
+  $('#board').innerHTML = '<h3>' + (NET.mode === 'offline' ? 'Ты один в сортире' : 'Комната ' + esc(NET.code)) + '</h3><table><thead><tr><th>Игрок</th><th class="num">Ур.</th><th class="num">Унитазы</th><th>Вилка</th></tr></thead><tbody>' +
+    rows.map((r) => `<tr><td>${esc(r[1])}${r[5] ? ' (ты)' : ''}</td><td class="num">${r[2]}</td><td class="num">${fmt(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('') + '</tbody></table>';
+}
+
+// ============================================================ perk choice (1/2/3 without leaving the game)
+let offer = null, offerKey = '';
+function makeOffer() {
+  const pool = PERKS.filter((p) => PL(p.id) < p.max);
+  if (!pool.length) {
+    const bonus = coinPerStain(LOCS[G.loc].tier) * 40 * S.perkPending;
+    S.coins += bonus; S.total += bonus; S.perkPending = 0;
+    feed('Все перки собраны! Держи мешок монет: +' + fmt(bonus), 'gold');
+    return null;
+  }
+  const out = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice(randi(0, pool.length - 1), 1)[0]);
+  return out;
+}
+function renderPerkOffer() {
+  const box = $('#perks');
+  if (S.perkPending > 0 && G.mode === 'play' && !offer) offer = makeOffer();
+  if (!offer || S.perkPending <= 0 || G.mode !== 'play') { box.hidden = true; offerKey = ''; return; }
+  const key = offer.map((p) => p.id).join() + S.perkPending;
+  box.hidden = false;
+  if (key === offerKey) return;
+  offerKey = key;
+  box.innerHTML = '<div class="ph">Новый перк! Нажми 1, 2 или 3' + (S.perkPending > 1 ? ' · ещё ' + (S.perkPending - 1) : '') + '</div>' +
+    offer.map((p, i) => `<button class="pcard" data-perk="${i}"><kbd>${i + 1}</kbd><b>${esc(p.name)}</b><span>${esc(p.desc)}</span><small>${PL(p.id)} → ${PL(p.id) + 1} из ${p.max}</small></button>`).join('');
+}
+function choosePerk(i) {
+  if (!offer || !offer[i] || S.perkPending <= 0) return;
+  const p = offer[i];
+  S.perks[p.id] = PL(p.id) + 1;
+  S.perkPending--;
+  offer = null;
+  AU.buy();
+  feed('Перк: ' + p.name + ' (' + PL(p.id) + '/' + p.max + ')', 'pink');
+  save();
+  updateHud(true);
+}
+$('#perks').addEventListener('click', (e) => { const b = e.target.closest('[data-perk]'); if (b) choosePerk(+b.dataset.perk); });
+
+// ============================================================ pause / shop
+const TABS = [['up', 'Прокачка'], ['forks', 'Вилки'], ['perks', 'Перки'], ['hats', 'Гардероб'], ['locs', 'Локации'], ['room', 'Друзья'], ['ach', 'Достижения'], ['set', 'Настройки']];
+let tab = 'up';
+function openPause(t) {
+  if (G.mode !== 'play' || G.cerOpen) return;
+  if (t) tab = t;
+  G.pauseOpen = true;
+  me.scrub = false;
+  for (const k in keys) keys[k] = false;
+  $('#pause').hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  renderPause();
+}
+function closePause() {
+  G.pauseOpen = false;
+  $('#pause').hidden = true;
+  lock();
+}
+function renderPause() {
+  $('#pCoins').textContent = fmt(S.coins);
+  $('#tabs').innerHTML = TABS.map(([id, n]) => `<button data-tab="${id}" class="${id === tab ? 'on' : ''}">${n}${id === 'perks' && S.perkPending ? ' (' + S.perkPending + ')' : ''}</button>`).join('');
+  const body = $('#tabBody');
+  const html = { up: tabUp, forks: tabForks, perks: tabPerks, hats: tabHats, locs: tabLocs, room: tabRoom, ach: tabAch, set: tabSet }[tab]();
+  body.innerHTML = html;
+  if (tab === 'set') bindSettings();
+}
+function pips(l, max) { const n = Math.min(max, 20); const on = Math.round((l / max) * n); return '<div class="pips">' + Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('') + '</div>'; }
+function tabUp() {
+  const st = stats();
+  return '<div class="grid">' + UPG.map((u) => {
+    const L = UL(u.id), maxed = L >= u.max, cost = upCost(u);
+    const locked = u.needs && !UL(u.needs);
+    const cur = u.show(u.val(L)), nxt = maxed ? '' : u.show(u.val(L + 1));
+    return `<div class="card ${locked ? 'lock' : ''}"><div class="h"><b>${esc(u.name)}</b><span>ур. ${L} / ${u.max}</span></div><p>${esc(u.desc)}</p>${pips(L, u.max)}<div class="v">${cur}${maxed ? '' : ' → <em>' + nxt + '</em>'}</div>` +
+      (locked ? '<button class="btn" disabled>Сначала купи вилкобота</button>' : maxed ? '<button class="btn" disabled>Максимум</button>' : `<button class="btn ${S.coins >= cost ? 'teal' : ''}" data-buy="${u.id}" ${S.coins >= cost ? '' : 'disabled'}><svg class="ic"><use href="#i-coin"/></svg>${fmt(cost)}</button>`) + '</div>';
+  }).join('') + `</div><p style="color:var(--muted);font-size:13px;margin:14px 0 0">Урон в секунду: <b style="color:var(--ink)">${fmt(myDps())}</b> · крит ${Math.round(st.crit * 100)}% · дальность ${fmt1(st.reach)} м · защита от вони ${Math.round(st.stinkRes * 100)}%</p>`;
+}
+function tabForks() {
+  return '<div class="forks">' + FORKS.map((f, i) => {
+    const owned = S.forks.includes(i), eq = S.fork === i, cost = forkCost(i);
+    let btn;
+    if (f.award) btn = owned ? (eq ? '<button class="btn gold" disabled>В руке</button>' : `<button class="btn gold" data-equip="${i}">Взять</button>`) : `<div class="gbar"><i style="width:${(clamp(S.toilets / GOLD_GOAL, 0, 1) * 100).toFixed(2)}%"></i></div><p>${fmt(S.toilets)} / ${fmt(GOLD_GOAL)} унитазов</p>`;
+    else if (owned) btn = eq ? '<button class="btn" disabled>В руке</button>' : `<button class="btn teal" data-equip="${i}">Взять</button>`;
+    else if (S.toilets < f.req) btn = `<button class="btn" disabled>Нужно ${fmt(f.req)} унитазов</button>`;
+    else btn = `<button class="btn ${S.coins >= cost ? 'pink' : ''}" data-fork="${i}" ${S.coins >= cost ? '' : 'disabled'}><svg class="ic"><use href="#i-coin"/></svg>${fmt(cost)}</button>`;
+    return `<div class="fcard ${eq ? 'eq' : ''} ${f.golden ? 'golden' : ''}">${forkSVG(f)}<b>${esc(f.name)}</b><p>${esc(f.desc)}</p><div class="pw">Сила ×${f.golden ? '300,015' : fmt1(f.power)}</div>${btn}</div>`;
+  }).join('') + `<div class="fcard" style="opacity:.6"><svg viewBox="0 0 44 110"><use href="#i-fork" width="44" height="110" style="color:#9be7ff"/></svg><b>Алмазная вилка</b><p>1 000 000 унитазов. Чистит на 0,0051% быстрее. Говорят, её кто-то видел.</p><div class="pw">Сила ×300,0153</div><button class="btn" disabled>Скоро (лет через джва)</button></div></div>`;
+}
+function tabPerks() {
+  return (S.perkPending ? `<p style="margin:0 0 12px;color:var(--gold)">Есть ${S.perkPending} невыбранных перков — вернись в игру и жми 1, 2 или 3.</p>` : '<p style="margin:0 0 12px;color:var(--muted)">Каждый новый уровень даёт выбор из трёх перков.</p>') +
+    '<div class="grid">' + PERKS.map((p) => `<div class="card ${PL(p.id) ? '' : 'lock'}"><div class="h"><b>${esc(p.name)}</b><span>${PL(p.id)} / ${p.max}</span></div><p>${esc(p.desc)}</p>${pips(PL(p.id), p.max)}</div>`).join('') + '</div>';
+}
+function tabHats() {
+  return '<div class="two"><div class="box"><h3>Шапка</h3><div class="hats">' + HATS.map((h) => {
+    const ok = h.ok(S);
+    return `<button class="hat ${S.hat === h.id ? 'on' : ''}" data-hat="${h.id}" ${ok ? '' : 'disabled'}><b>${esc(h.name)}</b><span>${ok ? (S.hat === h.id ? 'Надета' : 'Надеть') : esc(h.req)}</span></button>`;
+  }).join('') + '</div></div><div class="box"><h3>Комбинезон и имя</h3><div class="swatches">' + COLORS.map((c) => `<button data-color="${c}" class="${S.color === c ? 'on' : ''}" style="background:${c}" aria-label="цвет ${c}"></button>`).join('') +
+    `</div><label style="font-size:13px;color:var(--muted)" for="inName2">Имя</label><input id="inName2" class="field" maxlength="16" value="${esc(S.name)}"><p>Шапку и цвет видят друзья в комнате. Нажми <b>V</b> в игре, чтобы посмотреть на себя.</p></div></div>`;
+}
+function tabLocs() {
+  const canPick = NET.mode !== 'client';
+  return (canPick ? '' : '<p style="margin:0 0 12px;color:var(--muted)">Локацию выбирает хост комнаты.</p>') + '<div class="locs">' + LOCS.map((L, i) => {
+    const ok = S.level >= L.lvl, cur = G.loc === i;
+    const bg = L.outdoor ? 'linear-gradient(160deg,#79c8ff,#3a9a3c)' : `linear-gradient(160deg,${L.wall},${L.floor[0]})`;
+    return `<div class="loccard ${cur ? 'cur' : ''}" style="background:${bg}"><b>${esc(L.name)}</b><span>Грязь ${L.tier} ур. · ${L.side * 2 + L.back} унитазов</span><span>Монеты за пятно: ${fmt(coinPerStain(L.tier))}</span>` +
+      (cur ? '<button class="btn" disabled>Ты здесь</button>' : !ok ? `<button class="btn" disabled>Откроется на ${L.lvl} уровне</button>` : canPick ? `<button class="btn pink" data-loc="${i}">Поехали</button>` : '<button class="btn" disabled>Выбирает хост</button>') + '</div>';
+  }).join('') + '</div>';
+}
+function inviteLink() { return /^https?:/.test(location.protocol) ? location.origin + location.pathname + '#' + NET.code : ''; }
+function tabRoom() {
+  const plist = '<div class="plist">' + [[S.name, S.color, S.level, ' (ты)']].concat([...G.others.values()].map((o) => [o.name, o.color, o.lvl, ''])).map(([n, c, l, y]) => `<div><i style="background:${esc(c)}"></i>${esc(n)}${y} · ур. ${l}</div>`).join('') + '</div>';
+  if (NET.mode === 'offline') {
+    return `<div class="two"><div class="box"><h3>Позвать друзей</h3><p>Открой комнату — получишь код из 4 букв. Друзья открывают эту же игру, вводят код и попадают к тебе в сортир. Каждый качается сам, а за общий унитаз награду получают все, кто тыкал.</p>${NET.available() ? '<button class="btn big teal" data-act="host">Открыть комнату</button>' : '<p style="color:var(--red)">В этом окне онлайн недоступен (WebRTC заблокирован). Открой файл игры в обычном браузере.</p>'}</div>` +
+      `<div class="box"><h3>Зайти к другу</h3><p>Введи код его комнаты. Твой прогресс останется с тобой.</p><div class="join"><input id="inCode2" class="field" maxlength="4" placeholder="КОД" autocomplete="off" style="text-transform:uppercase;font:800 20px var(--disp);letter-spacing:.2em;text-align:center"><button class="btn big" data-act="join">Войти</button></div><div class="net" id="netMsg2"></div></div></div>`;
+  }
+  const link = inviteLink();
+  return `<div class="two"><div class="box"><h3>${NET.mode === 'host' ? 'Ты хост' : 'Ты в гостях'}</h3><p>Код комнаты</p><div class="code">${esc(NET.code)}</div>${link ? `<p style="overflow-wrap:anywhere">Ссылка: ${esc(link)}</p><button class="btn teal" data-act="copy">Скопировать ссылку</button>` : '<p>Скажи друзьям код — пусть введут его в меню игры.</p>'}<button class="btn" data-act="leave">${NET.mode === 'host' ? 'Закрыть комнату' : 'Выйти из комнаты'}</button></div><div class="box"><h3>В сортире ${G.others.size + 1}</h3>${plist}<p>${NET.mode === 'host' ? 'Не сворачивай вкладку надолго — ты держишь мир для всех.' : ''}</p></div></div>`;
+}
+function tabAch() {
+  const st = S.st;
+  return '<div class="stat-list" style="margin-bottom:14px">' + [
+    [fmt(S.toilets), 'унитазов'], [fmt(S.total), 'монет за всё время'], [fmt(st.stains), 'пятен'], [st.maxCombo, 'лучшее комбо'],
+    [st.boss, 'засоров века'], [st.gold, 'золотых какашек'], [st.pokes, 'толчков'], [Math.floor(st.time / 60) + ' мин', 'в сортире'],
+  ].map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('') + '</div><div class="ach">' + ACH.map((a) => `<div class="${S.ach[a.id] ? 'done' : ''}"><b>${S.ach[a.id] ? '✓ ' : ''}${esc(a.name)}</b><span>${esc(a.desc)}${a.coins ? ' · ' + fmt(a.coins) + ' монет' : ''}</span></div>`).join('') + '</div>';
+}
+function tabSet() {
+  const row = (id, label, min, max, step, val, out) => `<div class="slider"><label for="${id}">${label}</label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"><output id="${id}o">${out}</output></div>`;
+  return '<div class="box" style="max-width:620px">' + row('sSens', 'Чувствительность', 0.2, 3, 0.05, S.set.sens, fmt1(S.set.sens)) + row('sFov', 'Поле зрения', 60, 110, 1, S.set.fov, S.set.fov + '°') + row('sSfx', 'Звуки', 0, 1, 0.01, S.set.sfx, Math.round(S.set.sfx * 100) + '%') + row('sMus', 'Музыка', 0, 1, 0.01, S.set.music, Math.round(S.set.music * 100) + '%') +
+    '<p>Прогресс хранится в этом браузере.</p><button class="btn" data-act="reset" id="bReset">Сбросить весь прогресс</button></div>';
+}
+function bindSettings() {
+  const b = (id, key, fmtv, apply) => { const el = $('#' + id); el.addEventListener('input', () => { S.set[key] = +el.value; $('#' + id + 'o').textContent = fmtv(+el.value); apply && apply(); saveDirty = true; }); };
+  b('sSens', 'sens', fmt1);
+  b('sFov', 'fov', (v) => v + '°', () => { camera.fov = S.set.fov; camera.updateProjectionMatrix(); });
+  b('sSfx', 'sfx', (v) => Math.round(v * 100) + '%', () => AU.setVol());
+  b('sMus', 'music', (v) => Math.round(v * 100) + '%', () => AU.setVol());
+}
+let resetArmed = false;
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; resetArmed = false; renderPause(); } });
+$('#tabBody').addEventListener('change', (e) => {
+  if (e.target.id === 'inName2') { S.name = e.target.value.trim().slice(0, 16) || S.name; $('#inName').value = S.name; save(); }
+});
+$('#tabBody').addEventListener('click', async (e) => {
+  const t = e.target.closest('button');
+  if (!t || t.disabled) return;
+  const d = t.dataset;
+  if (d.buy) {
+    const u = upDef(d.buy), c = upCost(u);
+    if (S.coins >= c && UL(u.id) < u.max) { S.coins -= c; S.up[u.id] = UL(u.id) + 1; AU.buy(); checkAch(); save(); } else AU.denied();
+  } else if (d.fork) {
+    const i = +d.fork, c = forkCost(i);
+    if (S.coins >= c && S.toilets >= FORKS[i].req) { S.coins -= c; S.forks.push(i); S.fork = i; AU.buy(); banner(FORKS[i].name.toUpperCase(), 'Сила ×' + fmt1(FORKS[i].power), 'gold'); save(); } else AU.denied();
+  } else if (d.equip) { S.fork = +d.equip; AU.buy(); save(); }
+  else if (d.hat) { S.hat = d.hat; AU.buy(); save(); }
+  else if (d.color) { S.color = d.color; for (const b of myBots) scene.remove(b.g); myBots.length = 0; me.av && scene.remove(me.av.g); me.av = null; ensureMyAvatar(); AU.buy(); save(); }
+  else if (d.loc) {
+    const i = +d.loc;
+    if (NET.mode !== 'client' && S.level >= LOCS[i].lvl && NET.server) { S.loc = i; save(); NET.server.setLoc(i); closePause(); }
+  } else if (d.act === 'host') {
+    t.disabled = true; t.textContent = 'Открываю…';
+    try { await NET.host(); feed('Комната открыта: ' + NET.code, 'gold'); } catch (err) { feed(err.message, 'pink'); }
+  } else if (d.act === 'join') {
+    const code = ($('#inCode2').value || '').toUpperCase().trim();
+    await joinRoom(code, (msg, cls) => { const n = $('#netMsg2'); if (n) { n.textContent = msg; n.className = 'net ' + (cls || ''); } });
+  } else if (d.act === 'leave') {
+    const wasClient = NET.mode === 'client';
+    NET.leave();
+    for (const id of [...G.others.keys()]) removeOther(id);
+    if (wasClient) startLocal(LOCS[S.loc] && S.level >= LOCS[S.loc].lvl ? S.loc : 0);
+    else if (NET.server) NET.server.players.forEach((_, id) => { if (id !== 'H') NET.server.players.delete(id); });
+    feed('Ты снова один в сортире');
+  } else if (d.act === 'copy') {
+    try { await navigator.clipboard.writeText(inviteLink()); t.textContent = 'Скопировано'; } catch (err) { t.textContent = 'Не вышло — скопируй руками'; }
+    return;
+  } else if (d.act === 'reset') {
+    if (!resetArmed) { resetArmed = true; t.textContent = 'Точно? Нажми ещё раз — всё пропадёт'; t.classList.add('pink'); return; }
+    S = defaultSave(); save(); location.reload(); return;
+  }
+  renderPause();
+  updateHud(true);
+});
+$('#bResume').addEventListener('click', closePause);
+
+// ============================================================ golden fork ceremony
+function ceremony() {
+  G.cerOpen = true;
+  me.scrub = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('#cer').hidden = false;
+  AU.choir();
+  const el = $('#cerNum');
+  const t0 = performance.now();
+  const tick = () => {
+    const k = clamp((performance.now() - t0 - 900) / 3200, 0, 1);
+    const v = 100 + 0.005 * (1 - Math.pow(1 - k, 3));
+    el.textContent = v.toFixed(3).replace('.', ',') + '%';
+    if (k < 1 && G.cerOpen) requestAnimationFrame(tick);
+  };
+  tick();
+  for (let i = 0; i < 160; i++) PFX.spawn(me.pos.x + rand(-2, 2), me.pos.y + rand(2, 3.2), me.pos.z + rand(-2, 2), rand(-1, 1), rand(-1, 1), rand(-1, 1), pick([0xffc928, 0xffe066, 0xffffff, 0xff9d00]), rand(0.03, 0.06), rand(2, 4), -2, 0.99);
+}
+$('#bCer').addEventListener('click', () => { G.cerOpen = false; $('#cer').hidden = true; banner('ЗОЛОТАЯ ВИЛКА', '+0,005% к скорости. Оно того стоило', 'gold'); lock(); checkAch(); });
+
+// ============================================================ input
+function lock() {
+  if (G.mode !== 'play') return;
+  try {
+    const p = canvas.requestPointerLock();
+    if (p && p.catch) p.catch(() => { G.freeLook = true; });
+  } catch (e) { G.freeLook = true; }
+}
+document.addEventListener('pointerlockchange', () => {
+  G.locked = document.pointerLockElement === canvas;
+  if (G.locked) G.freeLook = false;
+  if (!G.locked && G.mode === 'play' && !G.pauseOpen && !G.cerOpen && !G.freeLook) openPause();
+});
+document.addEventListener('pointerlockerror', () => { G.freeLook = true; });
+document.addEventListener('mousemove', (e) => {
+  if (G.mode !== 'play' || G.pauseOpen || G.cerOpen) return;
+  if (!G.locked && !G.freeLook) return;
+  const s = 0.0022 * S.set.sens;
+  me.yaw -= e.movementX * s;
+  me.pitch = clamp(me.pitch - e.movementY * s, -1.5, 1.5);
+});
+canvas.addEventListener('mousedown', (e) => {
+  AU.resume();
+  if (G.mode !== 'play' || G.pauseOpen || G.cerOpen) return;
+  if (!G.locked && !G.freeLook) { lock(); return; }
+  if (e.button === 0) { me.scrub = true; if (G.time - (me.lastStroke || 0) >= 0.9 / stats().rate) stroke(); me.strokeT = 0; }
+  else if (e.button === 2) poke();
+});
+window.addEventListener('mouseup', (e) => { if (e.button === 0) me.scrub = false; });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; me.scrub = false; });
+window.addEventListener('keydown', (e) => {
+  AU.resume();
+  if (G.mode !== 'play' || G.chatOpen) return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (G.pauseOpen) { if (e.code === 'KeyB') { e.preventDefault(); closePause(); } return; }
+  if (G.cerOpen) return;
+  keys[e.code] = true;
+  switch (e.code) {
+    case 'Space': e.preventDefault(); if (me.ground) { me.vel.y = 7; me.ground = false; } break;
+    case 'KeyF': throwRoll(); break;
+    case 'KeyB': e.preventDefault(); openPause('up'); break;
+    case 'KeyV': G.third = !G.third; break;
+    case 'KeyG': if (me.wave <= 0) { me.wave = 1.2; AU.babble(null, 4, 300); NET.sendToHost({ t: 'fx', k: 'wave' }); } break;
+    case 'KeyR': { const tv = aimToilet(); if (tv) { AU.flush(new THREE.Vector3(tv.d.x, 0.5, tv.d.z)); NET.sendToHost({ t: 'fx', k: 'flush', p: [tv.d.x, 0.5, tv.d.z] }); } break; }
+    case 'Enter': case 'NumpadEnter': case 'KeyT': e.preventDefault(); openChat(); break;
+    case 'Tab': e.preventDefault(); renderScoreboard(); $('#board').hidden = false; break;
+    case 'Digit1': case 'Digit2': case 'Digit3': choosePerk(+e.code.slice(5) - 1); break;
+    case 'KeyM': S.set.music = S.set.music > 0 ? 0 : 0.3; AU.setVol(); feed(S.set.music ? 'Музыка включена' : 'Музыка выключена'); break;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+  if (e.code === 'Tab') $('#board').hidden = true;
+});
+
+// ============================================================ main menu
+function ensureMyAvatar() {
+  if (me.av) return;
+  me.av = buildAvatar({ shirt: 0xe8eef8, pants: new THREE.Color(S.color).getHex(), skin: 0xf1c27d, glove: 0xffd21f, player: true });
+  me.av.g.visible = false;
+  scene.add(me.av.g);
+}
+function renderMenu() {
+  const gi = goalInfo();
+  $('#mGoal').textContent = gi.txt;
+  $('#mGoalFill').style.width = (clamp(gi.f, 0, 1) * 100).toFixed(2) + '%';
+  $('#mLvl').textContent = S.level;
+  $('#mCoins').textContent = fmt(S.coins);
+  $('#mFork').textContent = FORKS[S.fork].short;
+  $('#inName').value = S.name;
+  $('#swatches').innerHTML = COLORS.map((c) => `<button data-c="${c}" class="${S.color === c ? 'on' : ''}" style="background:${c}" aria-label="цвет ${c}"></button>`).join('');
+  if (!NET.available()) { $('#bHost').disabled = true; $('#bJoin').disabled = true; setNetMsg('Онлайн в этом окне недоступен — играй одному или открой игру в обычном браузере', 'err'); }
+}
+$('#swatches').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { S.color = b.dataset.c; save(); renderMenu(); } });
+$('#inName').addEventListener('change', () => { S.name = $('#inName').value.trim().slice(0, 16) || S.name; save(); });
+$('#inCode').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+$('#inCode').addEventListener('keydown', (e) => { if (e.code === 'Enter') $('#bJoin').click(); });
+function startPlay() {
+  S.name = ($('#inName').value || '').trim().slice(0, 16) || S.name;
+  save();
+  G.mode = 'play';
+  $('#menu').hidden = true;
+  $('#hud').hidden = false;
+  ensureMyAvatar();
+  AU.resume();
+  NET.sendToHost({ t: 'st', s: myState() });
+  updateHud(true);
+  lock();
+}
+async function joinRoom(code, msg) {
+  if (!/^[A-Z0-9]{4}$/.test(code)) { msg('Код — это 4 буквы или цифры', 'err'); return false; }
+  msg('Стучусь в сортир ' + code + '…');
+  const oldServer = NET.server, oldMode = NET.mode;
+  if (oldMode === 'host') NET.leave();
+  try {
+    await NET.join(code);
+    NET.server = null;
+    for (const id of [...G.others.keys()]) removeOther(id);
+    NET.sendToHost({ t: 'hi', s: myState() });
+    msg('Зашёл! Код ' + code, 'ok');
+    return true;
+  } catch (err) {
+    msg(err.message, 'err');
+    NET.server = oldServer;
+    return false;
+  }
+}
+$('#bSolo').addEventListener('click', () => { AU.resume(); startPlay(); });
+$('#bHost').addEventListener('click', async () => {
+  AU.resume();
+  const b = $('#bHost');
+  b.disabled = true; b.textContent = 'Открываю комнату…';
+  try {
+    const code = await NET.host();
+    setNetMsg('Комната ' + code + ' открыта', 'ok');
+    startPlay();
+    banner('КОМНАТА ' + code, 'Скажи друзьям этот код. Он есть в меню B → Друзья', 'gold');
+  } catch (err) { setNetMsg(err.message, 'err'); }
+  b.disabled = false; b.textContent = 'Создать комнату с друзьями';
+});
+$('#bJoin').addEventListener('click', async () => {
+  AU.resume();
+  const code = $('#inCode').value.toUpperCase().trim();
+  const b = $('#bJoin');
+  b.disabled = true;
+  const ok = await joinRoom(code, setNetMsg);
+  b.disabled = false;
+  if (ok) startPlay();
+});
+
+// ============================================================ boot & main loop
+renderer.autoClear = false;
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+  lastT = now;
+  G.time += dt;
+  if (G.mode === 'play') S.st.time += dt;
+  if (NET.server) NET.server.update(dt);
+  clientUpdate(dt);
+  updateHud(false);
+  renderer.clear();
+  renderer.render(scene, camera);
+  if (G.mode === 'play' && !G.third) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+}
+// keep the world ticking for guests while the host tab is in the background
+// (a worker drives it: page timers in hidden tabs get throttled to 1/s, worker timers don't)
+let bgLast = performance.now();
+function bgTick() {
+  const now = performance.now();
+  if (document.hidden && NET.server && NET.mode === 'host') {
+    const dt = Math.min(1, (now - bgLast) / 1000);
+    G.time += dt;
+    NET.server.update(dt);
+  }
+  bgLast = now;
+}
+let bgFallback = null;
+const useFallback = () => { if (!bgFallback) bgFallback = setInterval(bgTick, 250); };
+try {
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),80)'], { type: 'text/javascript' })));
+  w.onmessage = bgTick;
+  w.onerror = useFallback;
+} catch (e) { useFallback(); }
+setInterval(() => { if (saveDirty) save(); }, 5000);
+window.addEventListener('beforeunload', () => save());
+
+function boot() {
+  const startLoc = LOCS[S.loc] && S.level >= LOCS[S.loc].lvl ? S.loc : 0;
+  startLocal(startLoc);
+  renderMenu();
+  const h = (location.hash || '').replace('#', '').toUpperCase();
+  if (/^[A-Z0-9]{4}$/.test(h)) { $('#inCode').value = h; setNetMsg('Код друга подставлен — жми «Войти»', 'ok'); }
+  $('#load').hidden = true;
+  $('#menu').hidden = false;
+  requestAnimationFrame(frame);
+}
+window.__vilka = { get S() { return S; }, G, NET, me, tick(dt) { G.time += dt; if (NET.server) NET.server.update(dt); clientUpdate(dt); updateHud(false); } };
+boot();
+</script>
+<script>
+window.addEventListener('error', function (e) {
+  var l = document.getElementById('load');
+  if (l && !l.hidden) document.getElementById('loadSub').textContent = 'Ошибка: ' + (e.message || 'не загрузилось') + '. Нужен интернет для первой загрузки.';
+});
+</script>
+</body>
+</html>
